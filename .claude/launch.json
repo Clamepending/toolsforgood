@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "stepcheck", "runtimeExecutable": "uv", "runtimeArgs": ["run", "python", "-m", "stepcheck.server"], "port": 8000 }
+  ]
+}

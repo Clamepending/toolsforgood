@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step Checker</title>
+<style>
+  :root { --bg:#141414; --panel:#1e1e1e; --line:#2c2c2c; --text:#ececec; --dim:#8a8a8a;
+          --green:#5ac85a; --yellow:#ffc828; --s0:#3caaff; --s1:#ff7a3c; --s2:#dc5ac8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, system-ui, sans-serif; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 400px; gap:16px; padding:16px; max-width:1500px; margin:auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .cam { position:relative; background:#000; border-radius:10px; overflow:hidden; }
+  video { width:100%; display:block; transform:scaleX(-1); }
+  .hud { position:absolute; left:16px; top:16px; background:rgba(0,0,0,.62); border-radius:10px; padding:12px 16px; min-width:280px; backdrop-filter: blur(6px); }
+  .hud h2 { margin:0 0 8px; font-size:12px; letter-spacing:.12em; color:var(--dim); }
+  .item { display:flex; align-items:center; gap:10px; padding:7px 8px; border-radius:6px; font-size:17px; border:2px solid transparent; }
+  .item .box { width:22px; height:22px; border:2px solid var(--dim); border-radius:4px; display:grid; place-items:center; flex:none; }
+  .item.current { border-color:var(--yellow); background:rgba(255,200,40,.12); }
+  .item.current .box { border-color:var(--yellow); }
+  .item.done { color:var(--dim); text-decoration:line-through; }
+  .item.done .box { border:none; color:var(--green); font-size:22px; font-weight:700; }
+  .item .when { margin-left:auto; font-size:12px; color:var(--green); text-decoration:none; }
+  .item .sub { display:block; font-size:11px; color:var(--dim); text-decoration:none; }
+  .tick { position:absolute; right:12px; top:12px; font-size:12px; color:var(--dim); background:rgba(0,0,0,.6); padding:4px 8px; border-radius:6px; }
+  .tick.busy { color:var(--yellow); }
+  aside { display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card h3 { margin:0 0 10px; font-size:12px; letter-spacing:.1em; color:var(--dim); font-weight:600; }
+  .bar { display:grid; grid-template-columns: 130px 1fr 44px; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
+  .track { height:12px; background:#333; border-radius:6px; overflow:hidden; position:relative; }
+  .fill { height:100%; width:0; border-radius:6px; transition: width .3s; }
+  .thr { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff8; }
+  .num { text-align:right; font-variant-numeric: tabular-nums; }
+  canvas { width:100%; height:160px; display:block; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button, select, input { background:#2a2a2a; color:var(--text); border:1px solid #3a3a3a; border-radius:6px; padding:6px 10px; font:inherit; }
+  button:hover { background:#333; cursor:pointer; }
+  button.primary { background:#2b5; border-color:#2b5; color:#041; font-weight:600; }
+  textarea { width:100%; background:#151515; color:var(--text); border:1px solid #333; border-radius:6px; font:12px/1.35 ui-monospace, monospace; padding:6px; resize:vertical; }
+  label.q { font-size:12px; display:block; margin-top:8px; }
+  .muted { color:var(--dim); font-size:12px; }
+  details summary { cursor:pointer; color:var(--dim); font-size:12px; letter-spacing:.1em; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <div class="cam">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="hud"><h2>TASK CHECKLIST</h2><div id="list"></div></div>
+      <div class="tick" id="tick">starting camera…</div>
+    </div>
+    <p class="muted" id="status">Loading…</p>
+  </section>
+  <aside>
+    <div class="card">
+      <h3>CONTROLS</h3>
+      <div class="row">
+        <button class="primary" id="run">Pause</button>
+        <button id="reset">Reset checklist</button>
+        <label>every <select id="interval">
+          <option value="0">as fast as possible</option>
+          <option value="1">1 s</option>
+          <option value="2">2 s</option>
+          <option value="3" selected>3 s</option>
+          <option value="5">5 s</option>
+        </select></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>camera <select id="camsel"></select></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>STEP COMPLETION SCORE</h3>
+      <div id="steps"></div>
+      <p class="muted" style="margin:6px 0 0">Gate = the "before" state must be seen first (≥ arm threshold). Done when score ≥ threshold.</p>
+    </div>
+    <div class="card">
+      <h3>MODEL P(YES) PER QUESTION</h3>
+      <div id="sigs"></div>
+      <canvas id="chart" width="740" height="320"></canvas>
+    </div>
+    <div class="card">
+      <details>
+        <summary>QUESTIONS &amp; THRESHOLDS</summary>
+        <div id="qs"></div>
+        <div class="row" style="margin-top:8px">
+          <label>done ≥ <input id="thr" type="number" step="0.05" min="0" max="1" style="width:70px"></label>
+          <label>arm ≥ <input id="athr" type="number" step="0.05" min="0" max="1" style="width:70px"></label>
+          <button id="save">Apply</button>
+        </div>
+      </details>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const COLORS = ['var(--s0)','var(--s1)','var(--s2)','#7c7','#cc7'];
+const HEX = ['#3caaff','#ff7a3c','#dc5ac8','#77cc77','#cccc77'];
+let cfg = null, running = true, history = [], last = null, stream = null;
+
+async function loadConfig() {
+  cfg = await (await fetch('/config')).json();
+  $('thr').value = cfg.threshold; $('athr').value = cfg.arm_threshold;
+  $('qs').innerHTML = Object.entries(cfg.signals).map(([k,q],i) =>
+    `<label class="q" style="color:${COLORS[i]}">${k}</label><textarea rows="3" data-k="${k}">${q}</textarea>`).join('');
+  $('status').textContent = `Model: ${cfg.model} · runs locally on this Mac`;
+  renderList(cfg); renderBars(null);
+}
+
+function renderList(st) {
+  $('list').innerHTML = st.steps.map((s,i) => {
+    const done = st.done_at[i] != null, cur = st.current === i;
+    const waiting = cur && st.armed_at[i] == null;
+    return `<div class="item ${done?'done':''} ${cur?'current':''}">
+      <span class="box">${done?'✓':''}</span>
+      <span>${s}${waiting?'<span class="sub">waiting to see the start of this step</span>':''}</span>
+      ${done?`<span class="when">${st.done_at[i].toFixed(1)}s</span>`:''}</div>`;
+  }).join('');
+}
+
+function bar(label, v, color, thr) {
+  const pct = v == null ? 0 : Math.round(v*100);
+  return `<div class="bar"><span style="color:${color}">${label}</span>
+    <div class="track"><div class="fill" style="width:${pct}%;background:${color}"></div>
+    ${thr!=null?`<div class="thr" style="left:${thr*100}%"></div>`:''}</div>
+    <span class="num">${v==null?'–':v.toFixed(2)}</span></div>`;
+}
+
+function renderBars(r) {
+  const names = Object.keys(cfg.signals);
+  $('sigs').innerHTML = names.map((k,i) => bar(k, r ? r.signals[k] : null, COLORS[i])).join('');
+  $('steps').innerHTML = cfg.steps.map((s,i) => {
+    const sc = r ? r.scores[i] : null;
+    let h = bar(s, sc ? sc.done : null, '#5ac85a', cfg.threshold);
+    if (cfg.gated[i]) h += bar('  ↳ gate', sc ? sc.armed : null, '#ffc828', cfg.arm_threshold);
+    return h;
+  }).join('');
+}
+
+function drawChart() {
+  const c = $('chart'), g = c.getContext('2d'), W = c.width, H = c.height, pad = 6;
+  g.clearRect(0,0,W,H);
+  g.strokeStyle = '#333'; g.lineWidth = 1;
+  [0, .5, 1].forEach(v => { const y = pad + (H-2*pad)*(1-v); g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); });
+  if (history.length < 1) return;
+  const span = 90, tMax = Math.max(history[history.length-1].t, span), tMin = tMax - span;
+  const X = t => (t - tMin) / span * W, Y = v => pad + (H-2*pad)*(1-v);
+  // completion markers
+  const st = history[history.length-1];
+  g.strokeStyle = '#5ac85a'; g.lineWidth = 2;
+  st.done_at.forEach(d => { if (d != null && d >= tMin) { g.beginPath(); g.moveTo(X(d),0); g.lineTo(X(d),H); g.stroke(); } });
+  Object.keys(cfg.signals).forEach((k,i) => {
+    g.strokeStyle = HEX[i]; g.lineWidth = 3; g.beginPath();
+    history.forEach((h,j) => { const x = X(h.t), y = Y(h.signals[k]); j ? g.lineTo(x,y) : g.moveTo(x,y); });
+    g.stroke();
+    g.fillStyle = HEX[i];
+    history.forEach(h => { g.beginPath(); g.arc(X(h.t), Y(h.signals[k]), 3, 0, 7); g.fill(); });
+  });
+}
+
+async function setupCamera(deviceId) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : { width: 1280, height: 720 }, audio: false });
+  $('video').srcObject = stream;
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const curId = stream.getVideoTracks()[0].getSettings().deviceId;
+  $('camsel').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId===curId?'selected':''}>${d.label || 'camera'}</option>`).join('');
+}
+
+function grab() {
+  const v = $('video'); if (!v.videoWidth) return null;
+  const c = document.createElement('canvas'), s = Math.min(1, 960 / v.videoWidth);
+  c.width = v.videoWidth * s; c.height = v.videoHeight * s;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);   // unmirrored = what the camera sees
+  return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+}
+
+async function loop() {
+  while (true) {
+    const t0 = performance.now();
+    if (running) {
+      const blob = await grab();
+      if (blob) {
+        $('tick').textContent = 'checking…'; $('tick').classList.add('busy');
+        try {
+          const r = await (await fetch('/check', { method: 'POST', body: blob, headers: {'Content-Type':'image/jpeg'} })).json();
+          last = r; history.push(r); if (history.length > 400) history.shift();
+          Object.assign(cfg, { done_at: r.done_at, armed_at: r.armed_at, current: r.current });
+          renderList(r); renderBars(r); drawChart();
+          $('tick').textContent = `t=${r.t.toFixed(1)}s · model ${r.latency.toFixed(1)}s`;
+        } catch (e) { $('tick').textContent = 'server error: ' + e; }
+        $('tick').classList.remove('busy');
+      }
+    }
+    const wait = +$('interval').value * 1000 - (performance.now() - t0);
+    await new Promise(r => setTimeout(r, Math.max(wait, running ? 50 : 300)));
+  }
+}
+
+$('run').onclick = () => { running = !running; $('run').textContent = running ? 'Pause' : 'Resume'; $('run').classList.toggle('primary', running); };
+$('reset').onclick = async () => { const st = await (await fetch('/reset', {method:'POST'})).json(); Object.assign(cfg, st); history = []; renderList(st); renderBars(null); drawChart(); };
+$('camsel').onchange = e => setupCamera(e.target.value);
+$('save').onclick = async () => {
+  const signals = {}; document.querySelectorAll('#qs textarea').forEach(t => signals[t.dataset.k] = t.value);
+  cfg = await (await fetch('/config', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ signals, threshold: +$('thr').value, arm_threshold: +$('athr').value }) })).json();
+  renderBars(last);
+};
+
+loadConfig().then(() => setupCamera().catch(e => $('tick').textContent = 'camera error: ' + e.message)).then(loop);
+</script>
+</body>
+</html>

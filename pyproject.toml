@@ -1,0 +1,13 @@
+[project]
+name = "stepcheck"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.165.0",
+    "mlx-vlm>=0.8.1",
+    "opencv-python>=5.1.0.95",
+    "pillow>=13.0.0",
+    "torchvision>=0.29.2",
+    "uvicorn>=0.54.0",
+]
