@@ -12,6 +12,7 @@ in_progress / not_attempted, with the camera frame at that moment.
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import re
@@ -20,6 +21,8 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+
+from PIL import Image
 
 from .checker import Step, Tracker
 
@@ -89,15 +92,29 @@ def _call_groq(messages: list) -> dict:
             "User-Agent": "stepcheck/0.1",
         },
     )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.load(r)["choices"][0]["message"]
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Groq {e.code}: {e.read().decode()[:300]}") from None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)["choices"][0]["message"]
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode()
+            if e.code != 429 or attempt == 4:
+                raise RuntimeError(f"Groq {e.code}: {msg[:300]}") from None
+            # rate limited (tokens per minute): wait as long as Groq asks, then retry
+            m = re.search(r"try again in ([\d.]+)(ms|s)", msg)
+            wait = (float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)) if m else 2.0 * (attempt + 1)
+            time.sleep(min(wait + 0.3, 30))
+
+
+AGENT_IMG_SIDE = 512  # frames sent to the big model are downscaled: ~4x fewer input tokens
 
 
 def _img_part(jpeg: bytes) -> dict:
-    return {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}
+    im = Image.open(io.BytesIO(jpeg)).convert("RGB")
+    im.thumbnail((AGENT_IMG_SIDE, AGENT_IMG_SIDE))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=80)
+    return {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()}}
 
 
 def _strip_think(text: str | None) -> str:
