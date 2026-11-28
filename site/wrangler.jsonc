@@ -1,10 +1,26 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "checklist-landing",
+  "main": "src/index.js",
   "compatibility_date": "2026-11-20",
-  // Static landing page only (no Worker code): served from ./public
-  "assets": { "directory": "./public" },
+  // Landing page from ./public; only /api/* runs the Worker (agent relay for the Mac app)
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "routes": [
     { "pattern": "checklist.vibe-research.net", "custom_domain": true }
-  ]
+  ],
+  "vars": {
+    "AGENT_MODEL": "anthropic/claude-haiku-5.5",
+    // ~$0.0005 per agent turn: 200/IP/day and 4000/day total caps spend at about $2/day
+    "PER_IP_DAILY": "200",
+    "TOTAL_DAILY": "4000"
+  },
+  // Secret (set with `wrangler secret put OPENROUTER_API_KEY`, never committed)
+  "ratelimits": [
+    { "name": "BURST", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "BUDGET", "class_name": "Budget" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }],
+  "observability": { "enabled": true }
 }

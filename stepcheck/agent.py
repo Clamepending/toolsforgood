@@ -26,16 +26,29 @@ from PIL import Image
 
 from .checker import Step, Tracker
 
-# Any OpenAI-compatible chat API with vision + tool calling works.
-# Default: Groq. OpenRouter: set OPENROUTER_API_KEY (and optionally STEPCHECK_AGENT_MODEL).
-if os.environ.get("OPENROUTER_API_KEY") and not os.environ.get("STEPCHECK_AGENT_URL"):
+# Any OpenAI-compatible chat API with vision + tool calling works. In order:
+#   STEPCHECK_AGENT_URL (+ key env)  explicit endpoint
+#   OPENROUTER_API_KEY               OpenRouter directly (Claude Haiku)
+#   GROQ_API_KEY                     Groq (Qwen)
+#   neither                          the hosted relay at checklist.vibe-research.net (what the Mac app uses;
+#                                    it holds the key and caps spend, and picks the model itself)
+RELAY_URL = "https://checklist.vibe-research.net/api/agent"
+if os.environ.get("STEPCHECK_AGENT_URL"):
+    API_URL = os.environ["STEPCHECK_AGENT_URL"]
+    API_KEY_ENV = os.environ.get("STEPCHECK_AGENT_KEY_ENV", "")
+    _default_model = "anthropic/claude-haiku-5.5"
+elif os.environ.get("OPENROUTER_API_KEY"):
     API_URL = "https://openrouter.ai/api/v1/chat/completions"
     API_KEY_ENV = "OPENROUTER_API_KEY"
     _default_model = "anthropic/claude-haiku-5.5"  # vision + reliable tool calls, ~$0.0005 per agent turn
-else:
-    API_URL = os.environ.get("STEPCHECK_AGENT_URL", "https://api.groq.com/openai/v1/chat/completions")
-    API_KEY_ENV = os.environ.get("STEPCHECK_AGENT_KEY_ENV", "GROQ_API_KEY")
+elif os.environ.get("GROQ_API_KEY"):
+    API_URL = "https://api.groq.com/openai/v1/chat/completions"
+    API_KEY_ENV = "GROQ_API_KEY"
     _default_model = "qwen/qwen3.8-27b"
+else:
+    API_URL = RELAY_URL
+    API_KEY_ENV = ""
+    _default_model = "anthropic/claude-haiku-5.5"
 AGENT_MODEL = os.environ.get("STEPCHECK_AGENT_MODEL", _default_model)
 
 SYSTEM_PROMPT = """You are a hands-on assistant that guides a person through physical tasks while watching them through their laptop's front-facing webcam.
@@ -102,7 +115,7 @@ def _call_llm(messages: list) -> dict:
         API_URL,
         json.dumps(body).encode(),
         {
-            "Authorization": "Bearer " + os.environ[API_KEY_ENV],
+            **({"Authorization": "Bearer " + os.environ[API_KEY_ENV]} if API_KEY_ENV and os.environ.get(API_KEY_ENV) else {}),
             "Content-Type": "application/json",
             "User-Agent": "stepcheck/0.1",
         },

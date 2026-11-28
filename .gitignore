@@ -5,3 +5,4 @@ __pycache__/
 out/
 node_modules/
 .wrangler/
+dist/

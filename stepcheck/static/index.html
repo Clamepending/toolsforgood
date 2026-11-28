@@ -327,7 +327,25 @@ function grab() {
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
 }
-function setStatus(text, watching) { $('statusText').textContent = text; $('status').classList.toggle('watching', watching); }
+let model = { stage: 'starting' };
+function setStatus(text, watching) {
+  if (model.stage !== 'ready') {  // first run: the vision model downloads (~5.6 GB) and loads in the background
+    const gb = b => (b / 1e9).toFixed(1);
+    text = model.stage === 'downloading' && model.total_bytes
+      ? `Downloading the vision model: ${gb(model.done_bytes)} of ${gb(model.total_bytes)} GB`
+      : model.stage === 'error' ? 'Vision model failed to load. Restart the app to try again.'
+      : 'Getting the vision model ready…';
+    watching = false;
+  }
+  $('statusText').textContent = text; $('status').classList.toggle('watching', watching);
+}
+async function modelLoop() {
+  while (model.stage !== 'ready') {
+    try { model = await (await fetch('/status')).json(); } catch (e) {}
+    setStatus(S && S.run ? 'Watching' : 'Camera on', !!(S && S.run));
+    await new Promise(r => setTimeout(r, 1000));
+  }
+}
 async function visionLoop() {
   while (true) {
     const active = S && S.run;
@@ -370,6 +388,7 @@ $('reset').onclick = async () => { apply(await (await fetch('/session/reset', { 
 
 renderSteps();
 pollLoop();
+modelLoop();
 setupCamera().then(visionLoop).catch(() => setStatus('Camera blocked: allow access in your browser', false));
 $('input').focus();
 </script>

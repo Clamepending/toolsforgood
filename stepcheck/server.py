@@ -38,10 +38,46 @@ demo = Tracker()
 demo_t0 = time.time()
 
 
+# Model loads in the background so the UI is up immediately (first run downloads ~5.6 GB).
+status = {"stage": "starting", "done_bytes": 0, "total_bytes": 0, "error": None}
+
+
+def _repo_bytes(repo: str) -> int:
+    from huggingface_hub.constants import HF_HUB_CACHE
+    blobs = Path(HF_HUB_CACHE) / ("models--" + repo.replace("/", "--")) / "blobs"
+    return sum(f.stat().st_size for f in blobs.glob("*")) if blobs.exists() else 0
+
+
+def _load_model():
+    global checker
+    from huggingface_hub import HfApi, snapshot_download
+    from .checker import DEFAULT_MODEL
+    try:
+        status["stage"] = "downloading"
+        try:
+            info = HfApi().model_info(DEFAULT_MODEL, files_metadata=True)
+            status["total_bytes"] = sum(f.size or 0 for f in info.siblings)
+        except Exception:  # offline but cached is fine
+            pass
+        stop = threading.Event()
+
+        def watch():
+            while not stop.wait(0.5):
+                status["done_bytes"] = _repo_bytes(DEFAULT_MODEL)
+        threading.Thread(target=watch, daemon=True).start()
+        snapshot_download(DEFAULT_MODEL)
+        stop.set()
+        status["done_bytes"] = status["total_bytes"] or _repo_bytes(DEFAULT_MODEL)
+        status["stage"] = "loading"
+        checker = StepChecker()
+        status["stage"] = "ready"
+    except Exception as e:
+        status.update(stage="error", error=str(e))
+
+
 @asynccontextmanager
 async def lifespan(app):
-    global checker
-    checker = StepChecker()
+    threading.Thread(target=_load_model, daemon=True).start()
     yield
 
 
@@ -52,6 +88,11 @@ app = FastAPI(lifespan=lifespan)
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/status")
+def get_status():
+    return status
 
 
 @app.get("/session")
@@ -87,7 +128,7 @@ async def check(req: Request):
     frame = await req.body()
     last_frame = frame
     run = session.run
-    if run is None:  # nothing to check; frame is kept for the agent
+    if run is None or checker is None:  # nothing to check (or model still loading); frame is kept for the agent
         return {"checked": False, **session.view()}
 
     def work():
@@ -144,6 +185,8 @@ def reset_demo():
 
 @app.post("/debug/check")
 async def debug_check(req: Request):
+    if checker is None:
+        return JSONResponse({"error": "vision model is still loading"}, status_code=503)
     img = Image.open(io.BytesIO(await req.body()))
 
     def work():
@@ -158,6 +201,24 @@ async def debug_check(req: Request):
 
 
 if __name__ == "__main__":
+    import argparse
+
     import uvicorn
 
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--exit-with-parent", action="store_true", help="quit if the launching app goes away")
+    a = ap.parse_args()
+    if a.exit_with_parent:
+        import os
+
+        parent = os.getppid()
+
+        def watch_parent():
+            while True:
+                time.sleep(2)
+                if os.getppid() != parent:  # reparented: the app (or uv) died; don't leave the model running
+                    os._exit(0)
+        threading.Thread(target=watch_parent, daemon=True).start()
+    print(f"STEPCHECK_READY http://127.0.0.1:{a.port}", flush=True)  # the Mac app waits for /status instead
+    uvicorn.run(app, host="127.0.0.1", port=a.port)

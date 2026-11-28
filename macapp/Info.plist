@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Checklist</string>
+  <key>CFBundleDisplayName</key><string>Checklist</string>
+  <key>CFBundleIdentifier</key><string>net.vibe-research.checklist</string>
+  <key>CFBundleExecutable</key><string>Checklist</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSCameraUsageDescription</key><string>Checklist watches your camera to check off each step as you finish it. Video is analyzed on this Mac.</string>
+  <key>NSHumanReadableCopyright</key><string>A Vibe Research project</string>
+</dict>
+</plist>
