@@ -25,7 +25,9 @@ from mlx_vlm import load, stream_generate
 from mlx_vlm.prompt_utils import apply_chat_template
 
 DEFAULT_MODEL = os.environ.get("STEPCHECK_MODEL", "mlx-community/Qwen2.5-VL-7B-Instruct-4bit")
-MAX_SIDE = int(os.environ.get("STEPCHECK_MAX_SIDE", "640"))
+MAX_SIDE = int(os.environ.get("STEPCHECK_MAX_SIDE", "336"))
+# "joint": one model call answers all questions (fast). "separate": one call per question.
+MODE = os.environ.get("STEPCHECK_MODE", "joint")
 
 # Yes/no questions asked on every frame.
 # (Wordings picked by comparing variants on the FPV clip and a webcam frame.
@@ -46,6 +48,7 @@ class Step:
     label: str
     done: Callable[[Signals], float]  # completion score in [0, 1]
     armed: Callable[[Signals], float] | None = None  # precondition score; None = armed immediately
+    uses: tuple[str, ...] = ()  # signals this step reads; only these are asked while it is current
 
 
 DEFAULT_STEPS = [
@@ -53,10 +56,12 @@ DEFAULT_STEPS = [
         "Put cap on pen",
         armed=lambda s: s["uncapped"],
         done=lambda s: s["marker_in_hand"] * (1 - s["uncapped"]),
+        uses=("marker_in_hand", "uncapped"),
     ),
     Step(
         "Put pen on table",
         done=lambda s: s["on_table"] * (1 - s["marker_in_hand"]),
+        uses=("on_table", "marker_in_hand"),
     ),
 ]
 
@@ -94,12 +99,46 @@ class StepChecker:
         n = mx.logsumexp(lp[self.no_ids])
         return float(mx.sigmoid(y - n))
 
-    def check(self, img: Image.Image) -> dict:
+    def p_yes_joint(self, img: Image.Image, questions: list[str]) -> list[float]:
+        """Ask all questions in one prompt; the model answers "Yes, No, ..." and
+        P(yes) is read at each answer token. One image encode + prefill per frame."""
+        if len(questions) == 1:
+            return [self.p_yes(img, questions[0])]
+        lines = "\n".join(f"{i + 1}. {q}" for i, q in enumerate(questions))
+        prompt = apply_chat_template(
+            self.processor, self.config,
+            "Answer each question about the image with Yes or No.\n" + lines
+            + f"\nReply with exactly {len(questions)} words separated by commas, like \"Yes, No\".",
+            num_images=1,
+        )
+        yes, no = set(self.yes_ids.tolist()), set(self.no_ids.tolist())
+        out = []
+        for res in stream_generate(
+            self.model, self.processor, prompt, image=[img], max_tokens=3 * len(questions) + 2, temperature=0.0
+        ):
+            if res.token in yes or res.token in no:
+                lp = mx.array(res.logprobs).reshape(-1)
+                out.append(float(mx.sigmoid(mx.logsumexp(lp[self.yes_ids]) - mx.logsumexp(lp[self.no_ids]))))
+                if len(out) == len(questions):
+                    break
+        if len(out) != len(questions):  # model went off-format; fall back to one call per question
+            return [self.p_yes(img, q) for q in questions]
+        return out
+
+    def check(self, img: Image.Image, keys: list[str] | None = None) -> dict:
+        """keys: which signals to ask (default all). Unasked signals are omitted."""
         img = img.convert("RGB")
         img.thumbnail((MAX_SIDE, MAX_SIDE))
+        keys = list(self.signals) if keys is None else keys
         t0 = time.time()
-        sig = {k: self.p_yes(img, q) for k, q in self.signals.items()}
-        return {"signals": sig, "latency": time.time() - t0}
+        qs = [self.signals[k] for k in keys]
+        if not qs:
+            probs = []
+        elif MODE == "joint":
+            probs = self.p_yes_joint(img, qs)
+        else:
+            probs = [self.p_yes(img, q) for q in qs]
+        return {"signals": dict(zip(keys, probs)), "latency": time.time() - t0}
 
 
 @dataclass
@@ -109,7 +148,7 @@ class Tracker:
 
     steps: list[Step] = field(default_factory=lambda: list(DEFAULT_STEPS))
     threshold: float = 0.5
-    arm_threshold: float = 0.6
+    arm_threshold: float = 0.5
     hits: int = 1
 
     def __post_init__(self):
@@ -124,11 +163,21 @@ class Tracker:
     def current(self) -> int | None:
         return next((i for i, d in enumerate(self.done_at) if d is None), None)
 
+    def needed(self) -> list[str] | None:
+        """Signals the current step needs (None = all, if a step doesn't declare `uses`)."""
+        i = self.current
+        if i is None:
+            return []
+        return list(self.steps[i].uses) or None
+
     def scores(self, sig: Signals) -> list[dict]:
-        return [
-            {"done": s.done(sig), "armed": None if s.armed is None else s.armed(sig)}
-            for s in self.steps
-        ]
+        out = []
+        for s in self.steps:
+            try:
+                out.append({"done": s.done(sig), "armed": None if s.armed is None else s.armed(sig)})
+            except KeyError:  # a signal this step needs wasn't asked this tick
+                out.append({"done": None, "armed": None})
+        return out
 
     def update(self, sig: Signals, t: float) -> list[dict]:
         sc = self.scores(sig)

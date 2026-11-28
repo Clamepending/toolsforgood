@@ -68,10 +68,11 @@
         <button class="primary" id="run">Pause</button>
         <button id="reset">Reset checklist</button>
         <label>every <select id="interval">
-          <option value="0">as fast as possible</option>
+          <option value="0" selected>as fast as possible</option>
+          <option value="0.5">0.5 s</option>
           <option value="1">1 s</option>
           <option value="2">2 s</option>
-          <option value="3" selected>3 s</option>
+          <option value="3">3 s</option>
           <option value="5">5 s</option>
         </select></label>
       </div>
@@ -146,7 +147,7 @@ function bar(label, v, color, thr) {
 
 function renderBars(r) {
   const names = Object.keys(cfg.signals);
-  $('sigs').innerHTML = names.map((k,i) => bar(k, r ? r.signals[k] : null, COLORS[i])).join('');
+  $('sigs').innerHTML = names.map((k,i) => bar(k, r && r.signals[k] != null ? r.signals[k] : null, COLORS[i])).join('');
   $('steps').innerHTML = cfg.steps.map((s,i) => {
     const sc = r ? r.scores[i] : null;
     let h = bar(s, sc ? sc.done : null, '#5ac85a', cfg.threshold);
@@ -170,11 +171,13 @@ function drawChart() {
   g.strokeStyle = '#5ac85a'; g.lineWidth = 2;
   st.done_at.forEach(d => { if (d != null && d >= tMin) { g.beginPath(); g.moveTo(X(d),0); g.lineTo(X(d),H); g.stroke(); } });
   Object.keys(cfg.signals).forEach((k,i) => {
-    g.strokeStyle = HEX[i]; g.lineWidth = 3; g.beginPath();
-    history.forEach((h,j) => { const x = X(h.t), y = Y(h.signals[k]); j ? g.lineTo(x,y) : g.moveTo(x,y); });
+    // signals not asked on a tick (not needed by the current step) leave gaps
+    g.strokeStyle = HEX[i]; g.lineWidth = 3; g.beginPath(); let pen = false;
+    history.forEach(h => { const v = h.signals[k]; if (v == null) { pen = false; return; }
+      const x = X(h.t), y = Y(v); pen ? g.lineTo(x,y) : g.moveTo(x,y); pen = true; });
     g.stroke();
     g.fillStyle = HEX[i];
-    history.forEach(h => { g.beginPath(); g.arc(X(h.t), Y(h.signals[k]), 3, 0, 7); g.fill(); });
+    history.forEach(h => { const v = h.signals[k]; if (v == null) return; g.beginPath(); g.arc(X(h.t), Y(v), 3, 0, 7); g.fill(); });
   });
 }
 

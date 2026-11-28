@@ -72,7 +72,7 @@ async def check(req: Request):
 
     def run():  # off the event loop, so /config and /reset stay responsive
         with lock:
-            r = checker.check(img)
+            r = checker.check(img, tracker.needed())
             t = round(time.time() - t_start, 1)
             scores = tracker.update(r["signals"], t)
             return {"t": t, "latency": r["latency"], "signals": r["signals"], "scores": scores, **tracker.state()}
