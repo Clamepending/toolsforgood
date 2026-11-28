@@ -49,6 +49,7 @@ class Step:
     done: Callable[[Signals], float]  # completion score in [0, 1]
     armed: Callable[[Signals], float] | None = None  # precondition score; None = armed immediately
     uses: tuple[str, ...] = ()  # signals this step reads; only these are asked while it is current
+    timeout_s: float | None = None  # how long the step may take once it becomes current
 
 
 DEFAULT_STEPS = [
@@ -143,8 +144,13 @@ class StepChecker:
 
 @dataclass
 class Tracker:
-    """Sequential checklist. The current step arms once armed() >= arm_threshold,
-    then completes once done() >= threshold for `hits` consecutive checks."""
+    """Sequential checklist over a timeline t (seconds since the list started).
+
+    The current step must first be seen "not done yet" (armed), then "done":
+      - with an `armed` signal: armed once armed() >= arm_threshold,
+      - without one: armed once done() < threshold (an explicit "no" first).
+    It completes once done() >= threshold for `hits` consecutive checks.
+    """
 
     steps: list[Step] = field(default_factory=lambda: list(DEFAULT_STEPS))
     threshold: float = 0.5
@@ -154,14 +160,22 @@ class Tracker:
     def __post_init__(self):
         self.reset()
 
-    def reset(self):
-        self.done_at: list[float | None] = [None] * len(self.steps)
-        self.armed_at: list[float | None] = [None] * len(self.steps)
+    def reset(self, t: float = 0.0):
+        n = len(self.steps)
+        self.done_at: list[float | None] = [None] * n
+        self.armed_at: list[float | None] = [None] * n
+        self.started_at: list[float | None] = [None] * n
+        if n:
+            self.started_at[0] = t
         self._streak = 0
 
     @property
     def current(self) -> int | None:
         return next((i for i, d in enumerate(self.done_at) if d is None), None)
+
+    @property
+    def all_done(self) -> bool:
+        return bool(self.steps) and self.current is None
 
     def needed(self) -> list[str] | None:
         """Signals the current step needs (None = all, if a step doesn't declare `uses`)."""
@@ -169,6 +183,13 @@ class Tracker:
         if i is None:
             return []
         return list(self.steps[i].uses) or None
+
+    def timed_out(self, t: float) -> int | None:
+        """Index of the current step if it has run past its timeout."""
+        i = self.current
+        if i is None or self.steps[i].timeout_s is None or self.started_at[i] is None:
+            return None
+        return i if t - self.started_at[i] > self.steps[i].timeout_s else None
 
     def scores(self, sig: Signals) -> list[dict]:
         out = []
@@ -182,28 +203,31 @@ class Tracker:
     def update(self, sig: Signals, t: float) -> list[dict]:
         sc = self.scores(sig)
         i = self.current
-        if i is not None:
-            step = self.steps[i]
-            if self.armed_at[i] is None and (step.armed is None or sc[i]["armed"] >= self.arm_threshold):
+        if i is None or sc[i]["done"] is None:
+            return sc
+        step = self.steps[i]
+        if self.armed_at[i] is None:
+            gate = sc[i]["armed"] >= self.arm_threshold if step.armed else sc[i]["done"] < self.threshold
+            if gate:
                 self.armed_at[i] = t
-            elif self.armed_at[i] is not None:
-                if sc[i]["done"] >= self.threshold:
-                    self._streak += 1
-                    if self._streak >= self.hits:
-                        self.done_at[i] = t
-                        self._streak = 0
-                        # next step may be armed immediately if it has no precondition
-                        j = self.current
-                        if j is not None and self.steps[j].armed is None:
-                            self.armed_at[j] = t
-                else:
-                    self._streak = 0
+        elif sc[i]["done"] >= self.threshold:
+            self._streak += 1
+            if self._streak >= self.hits:
+                self.done_at[i] = t
+                self._streak = 0
+                if i + 1 < len(self.steps):
+                    self.started_at[i + 1] = t
+        else:
+            self._streak = 0
         return sc
 
     def state(self) -> dict:
         return {
             "steps": [s.label for s in self.steps],
+            "timeouts": [s.timeout_s for s in self.steps],
+            "gated": [s.armed is not None for s in self.steps],
             "done_at": self.done_at,
             "armed_at": self.armed_at,
+            "started_at": self.started_at,
             "current": self.current,
         }

@@ -3,234 +3,213 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Step Checker</title>
+<title>Task Guide</title>
 <style>
-  :root { --bg:#141414; --panel:#1e1e1e; --line:#2c2c2c; --text:#ececec; --dim:#8a8a8a;
-          --green:#5ac85a; --yellow:#ffc828; --s0:#3caaff; --s1:#ff7a3c; --s2:#dc5ac8; }
+  :root { --bg:#111; --panel:#1b1b1b; --line:#2a2a2a; --text:#ececec; --dim:#8a8a8a;
+          --green:#5ac85a; --yellow:#ffc828; --red:#ff6b5a; --blue:#5aa8ff; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, system-ui, sans-serif; }
-  html, body { overflow-x:hidden; }
-  main { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,380px); gap:16px; padding:16px; max-width:1500px; margin:auto; }
-  @media (max-width: 1000px) { main { grid-template-columns: minmax(0,1fr); } }
-  aside { min-width:0; }
-  .cam { position:relative; background:#000; border-radius:10px; overflow:hidden; }
-  video { width:100%; display:block; transform:scaleX(-1); }
-  .hud { position:absolute; left:16px; top:16px; background:rgba(0,0,0,.62); border-radius:10px; padding:12px 16px; min-width:280px; backdrop-filter: blur(6px); }
-  .hud h2 { margin:0 0 8px; font-size:12px; letter-spacing:.12em; color:var(--dim); }
-  .item { display:flex; align-items:center; gap:10px; padding:7px 8px; border-radius:6px; font-size:17px; border:2px solid transparent; }
-  .item .box { width:22px; height:22px; border:2px solid var(--dim); border-radius:4px; display:grid; place-items:center; flex:none; }
-  .item.current { border-color:var(--yellow); background:rgba(255,200,40,.12); }
-  .item.current .box { border-color:var(--yellow); }
-  .item.done { color:var(--dim); text-decoration:line-through; }
-  .item.done .box { border:none; color:var(--green); font-size:22px; font-weight:700; }
-  .item .when { margin-left:auto; font-size:12px; color:var(--green); text-decoration:none; }
-  .item .sub { display:block; font-size:11px; color:var(--dim); text-decoration:none; }
-  .item .probs { display:block; font-size:13px; font-variant-numeric: tabular-nums; color:var(--dim); margin-top:2px; }
-  .item .pdone { color:var(--green); font-weight:600; }
-  .item .pgate { color:var(--yellow); }
-  .item .pgate.ok { color:var(--green); }
-  .tick { position:absolute; right:12px; top:12px; font-size:12px; color:var(--dim); background:rgba(0,0,0,.6); padding:4px 8px; border-radius:6px; }
-  .tick.busy { color:var(--yellow); }
-  aside { display:flex; flex-direction:column; gap:12px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .card h3 { margin:0 0 10px; font-size:12px; letter-spacing:.1em; color:var(--dim); font-weight:600; }
-  .bar { display:grid; grid-template-columns: minmax(0,120px) minmax(40px,1fr) 40px; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
-  .track { height:12px; background:#333; border-radius:6px; overflow:hidden; position:relative; }
-  .fill { height:100%; width:0; border-radius:6px; transition: width .3s; }
-  .thr { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff8; }
-  .num { text-align:right; font-variant-numeric: tabular-nums; }
-  canvas { width:100%; height:160px; display:block; }
-  .row select { max-width:100%; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  button, select, input { background:#2a2a2a; color:var(--text); border:1px solid #3a3a3a; border-radius:6px; padding:6px 10px; font:inherit; }
-  button:hover { background:#333; cursor:pointer; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+               font:14px/1.45 -apple-system, system-ui, sans-serif; overflow:hidden; }
+  .app { display:grid; grid-template-columns: minmax(0,1fr) 360px; height:100vh; gap:12px; padding:12px; }
+  @media (max-width: 900px) { html, body { overflow:auto; } .app { grid-template-columns: minmax(0,1fr); height:auto; } }
+
+  /* left: camera + composer */
+  .left { display:flex; flex-direction:column; min-height:0; gap:10px; }
+  .cam { position:relative; flex:1; min-height:240px; background:#000; border-radius:12px; overflow:hidden; }
+  video { width:100%; height:100%; object-fit:contain; display:block; transform:scaleX(-1); }
+  .badge { position:absolute; top:12px; right:12px; font-size:12px; color:var(--dim); background:rgba(0,0,0,.6); padding:4px 8px; border-radius:6px; }
+  .badge.busy { color:var(--yellow); }
+  .now { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); max-width:min(90%,720px);
+         background:rgba(0,0,0,.66); backdrop-filter:blur(6px); padding:10px 16px; border-radius:10px;
+         font-size:18px; text-align:center; }
+  .now:empty { display:none; }
+  .now .label { display:block; font-size:11px; letter-spacing:.12em; color:var(--yellow); margin-bottom:2px; }
+  .composer { display:flex; gap:8px; }
+  .composer input { flex:1; background:var(--panel); color:var(--text); border:1px solid #333; border-radius:10px;
+                    padding:12px 14px; font:inherit; font-size:15px; outline:none; }
+  .composer input:focus { border-color:#555; }
+  button { background:#2a2a2a; color:var(--text); border:1px solid #3a3a3a; border-radius:10px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:hover { background:#333; }
   button.primary { background:#2b5; border-color:#2b5; color:#041; font-weight:600; }
-  textarea { width:100%; background:#151515; color:var(--text); border:1px solid #333; border-radius:6px; font:12px/1.35 ui-monospace, monospace; padding:6px; resize:vertical; }
-  label.q { font-size:12px; display:block; margin-top:8px; }
+
+  /* right: checklist + conversation */
+  .side { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .card h3 { margin:0 0 8px; font-size:11px; letter-spacing:.12em; color:var(--dim); font-weight:600; display:flex; justify-content:space-between; }
+  .steps .empty { color:var(--dim); font-size:13px; }
+  .step { display:grid; grid-template-columns: 26px 1fr; gap:8px; padding:9px 8px; border-radius:8px; border:2px solid transparent; }
+  .step + .step { margin-top:4px; }
+  .step .box { width:22px; height:22px; border:2px solid var(--dim); border-radius:5px; display:grid; place-items:center; font-weight:700; margin-top:1px; }
+  .step .ins { font-size:16px; }
+  .step .meta { font-size:12px; color:var(--dim); margin-top:3px; font-variant-numeric:tabular-nums; }
+  .step.current { border-color:var(--yellow); background:rgba(255,200,40,.08); }
+  .step.current .box { border-color:var(--yellow); }
+  .step.completed .ins { color:var(--dim); text-decoration:line-through; }
+  .step.completed .box { border:none; color:var(--green); font-size:20px; }
+  .step.timed_out .box { border-color:var(--red); color:var(--red); }
+  .step.not_attempted { opacity:.55; }
+  .timer { height:4px; background:#333; border-radius:2px; margin-top:6px; overflow:hidden; }
+  .timer > div { height:100%; background:var(--yellow); transition:width .5s linear; }
+  .timer.late > div { background:var(--red); }
+  .p { color:var(--green); font-weight:600; }
+  .pg { color:var(--yellow); }
+  .chat { flex:1; min-height:160px; display:flex; flex-direction:column; }
+  .log { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
+  .msg { padding:8px 11px; border-radius:10px; max-width:92%; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:#24364d; }
+  .msg.assistant { align-self:flex-start; background:#262626; }
+  .msg.event { align-self:center; font-size:12px; color:var(--dim); background:none; padding:2px; text-align:center; }
+  .msg.error { align-self:center; font-size:12px; color:var(--red); }
+  .typing { color:var(--dim); font-size:12px; }
   .muted { color:var(--dim); font-size:12px; }
-  details summary { cursor:pointer; color:var(--dim); font-size:12px; letter-spacing:.1em; }
+  a { color:var(--blue); }
 </style>
 </head>
 <body>
-<main>
-  <section>
+<div class="app">
+  <div class="left">
     <div class="cam">
       <video id="video" autoplay playsinline muted></video>
-      <div class="hud"><h2>TASK CHECKLIST</h2><div id="list"></div></div>
-      <div class="tick" id="tick">starting camera…</div>
+      <div class="badge" id="badge">starting camera…</div>
+      <div class="now" id="now"></div>
     </div>
-    <p class="muted" id="status">Loading…</p>
-  </section>
-  <aside>
-    <div class="card">
-      <h3>CONTROLS</h3>
-      <div class="row">
-        <button class="primary" id="run">Pause</button>
-        <button id="reset">Reset checklist</button>
-        <label>every <select id="interval">
-          <option value="0" selected>as fast as possible</option>
-          <option value="0.5">0.5 s</option>
-          <option value="1">1 s</option>
-          <option value="2">2 s</option>
-          <option value="3">3 s</option>
-          <option value="5">5 s</option>
-        </select></label>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <label>camera <select id="camsel"></select></label>
-      </div>
+    <form class="composer" id="form">
+      <input id="input" autocomplete="off" placeholder="Message the assistant… e.g. &quot;help me tidy my desk&quot;">
+      <button class="primary" type="submit">Send</button>
+    </form>
+  </div>
+  <div class="side">
+    <div class="card steps">
+      <h3><span>STEPS</span><span id="clock"></span></h3>
+      <div id="steps"><div class="empty">No checklist yet. Ask the assistant for help with a task.</div></div>
     </div>
-    <div class="card">
-      <h3>STEP COMPLETION SCORE</h3>
-      <div id="steps"></div>
-      <p class="muted" style="margin:6px 0 0">Gate = the "before" state must be seen first (≥ arm threshold). Done when score ≥ threshold.</p>
+    <div class="card chat">
+      <h3><span>CONVERSATION</span><span><button id="reset" style="padding:2px 8px;font-size:11px">New chat</button></span></h3>
+      <div class="log" id="log"></div>
+      <div class="typing" id="typing"></div>
     </div>
-    <div class="card">
-      <h3>MODEL P(YES) PER QUESTION</h3>
-      <div id="sigs"></div>
-      <canvas id="chart" width="740" height="320"></canvas>
-    </div>
-    <div class="card">
-      <details>
-        <summary>QUESTIONS &amp; THRESHOLDS</summary>
-        <div id="qs"></div>
-        <div class="row" style="margin-top:8px">
-          <label>done ≥ <input id="thr" type="number" step="0.05" min="0" max="1" style="width:70px"></label>
-          <label>arm ≥ <input id="athr" type="number" step="0.05" min="0" max="1" style="width:70px"></label>
-          <button id="save">Apply</button>
-        </div>
-      </details>
-    </div>
-  </aside>
-</main>
+    <div class="muted">Vision checks run locally · <a href="/debug">probability dashboard</a></div>
+  </div>
+</div>
 <script>
 const $ = id => document.getElementById(id);
-const COLORS = ['var(--s0)','var(--s1)','var(--s2)','#7c7','#cc7'];
-const HEX = ['#3caaff','#ff7a3c','#dc5ac8','#77cc77','#cccc77'];
-let cfg = null, running = true, history = [], last = null, stream = null;
+let S = null, lastVersion = -1, lastScores = null, lastSteps = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+const secs = v => v == null ? '' : (v < 60 ? Math.round(v) + 's' : Math.floor(v/60) + 'm' + String(Math.round(v%60)).padStart(2,'0'));
 
-async function loadConfig() {
-  cfg = await (await fetch('/config')).json();
-  $('thr').value = cfg.threshold; $('athr').value = cfg.arm_threshold;
-  $('qs').innerHTML = Object.entries(cfg.signals).map(([k,q],i) =>
-    `<label class="q" style="color:${COLORS[i]}">${k}</label><textarea rows="3" data-k="${k}">${q}</textarea>`).join('');
-  $('status').textContent = `Model: ${cfg.model} · runs locally on this Mac`;
-  renderList(cfg); renderBars(null);
-}
-
-function renderList(st) {
-  $('list').innerHTML = st.steps.map((s,i) => {
-    const done = st.done_at[i] != null, cur = st.current === i;
-    const waiting = cur && st.armed_at[i] == null;
-    const sc = st.scores ? st.scores[i] : null;
-    const pct = v => v == null ? '–' : Math.round(v*100) + '%';
-    let probs = '';
-    if (!done && sc) {
-      probs = `<span class="probs"><span class="pdone">done ${pct(sc.done)}</span>`
-            + (cfg.gated[i] ? ` · <span class="pgate ${st.armed_at[i]!=null?'ok':''}">start seen ${st.armed_at[i]!=null?'✓':pct(sc.armed)}</span>` : '')
-            + `</span>`;
-    }
-    return `<div class="item ${done?'done':''} ${cur?'current':''}">
-      <span class="box">${done?'✓':''}</span>
-      <span class="txt">${s}${waiting?'<span class="sub">waiting to see the start of this step</span>':''}${probs}</span>
-      ${done?`<span class="when">${st.done_at[i].toFixed(1)}s</span>`:''}</div>`;
-  }).join('');
-}
-
-function bar(label, v, color, thr) {
-  const pct = v == null ? 0 : Math.round(v*100);
-  return `<div class="bar"><span style="color:${color}">${label}</span>
-    <div class="track"><div class="fill" style="width:${pct}%;background:${color}"></div>
-    ${thr!=null?`<div class="thr" style="left:${thr*100}%"></div>`:''}</div>
-    <span class="num">${v==null?'–':v.toFixed(2)}</span></div>`;
-}
-
-function renderBars(r) {
-  const names = Object.keys(cfg.signals);
-  $('sigs').innerHTML = names.map((k,i) => bar(k, r && r.signals[k] != null ? r.signals[k] : null, COLORS[i])).join('');
-  $('steps').innerHTML = cfg.steps.map((s,i) => {
-    const sc = r ? r.scores[i] : null;
-    let h = bar(s, sc ? sc.done : null, '#5ac85a', cfg.threshold);
-    if (cfg.gated[i]) h += bar('  ↳ gate', sc ? sc.armed : null, '#ffc828', cfg.arm_threshold);
-    return h;
-  }).join('');
-}
-
-function drawChart() {
-  const c = $('chart'), g = c.getContext('2d'), W = c.width, H = c.height, pad = 6;
-  g.clearRect(0,0,W,H);
-  g.strokeStyle = '#333'; g.lineWidth = 1;
-  [0, .5, 1].forEach(v => { const y = pad + (H-2*pad)*(1-v); g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); });
-  if (history.length < 1) return;
-  // window grows with the session (min 30s) and scrolls after 90s, so the chart always fills the width
-  const tLast = history[history.length-1].t, tFirst = history[0].t;
-  const span = Math.min(90, Math.max(30, tLast - tFirst)), tMax = Math.max(tLast, tFirst + span), tMin = tMax - span;
-  const X = t => (t - tMin) / span * W, Y = v => pad + (H-2*pad)*(1-v);
-  // completion markers
-  const st = history[history.length-1];
-  g.strokeStyle = '#5ac85a'; g.lineWidth = 2;
-  st.done_at.forEach(d => { if (d != null && d >= tMin) { g.beginPath(); g.moveTo(X(d),0); g.lineTo(X(d),H); g.stroke(); } });
-  Object.keys(cfg.signals).forEach((k,i) => {
-    // signals not asked on a tick (not needed by the current step) leave gaps
-    g.strokeStyle = HEX[i]; g.lineWidth = 3; g.beginPath(); let pen = false;
-    history.forEach(h => { const v = h.signals[k]; if (v == null) { pen = false; return; }
-      const x = X(h.t), y = Y(v); pen ? g.lineTo(x,y) : g.moveTo(x,y); pen = true; });
-    g.stroke();
-    g.fillStyle = HEX[i];
-    history.forEach(h => { const v = h.signals[k]; if (v == null) return; g.beginPath(); g.arc(X(h.t), Y(v), 3, 0, 7); g.fill(); });
+// ---- rendering -------------------------------------------------------------
+function stepsFromRun(run) {
+  return run.spec.map((s, i) => {
+    let status = 'not_attempted';
+    if (run.done_at[i] != null) status = 'completed';
+    else if (run.current === i) status = 'current';
+    return { ...s, status, i,
+      taken: run.done_at[i] != null ? run.done_at[i] - run.started_at[i] : null,
+      elapsed: run.current === i ? run.t - run.started_at[i] : null,
+      armed: run.armed_at[i] != null, gated: run.gated[i] };
   });
 }
-
-async function setupCamera(deviceId) {
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId } } : { width: 1280, height: 720 }, audio: false });
-  $('video').srcObject = stream;
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-  const curId = stream.getVideoTracks()[0].getSettings().deviceId;
-  $('camsel').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId===curId?'selected':''}>${d.label || 'camera'}</option>`).join('');
+function stepsFromEvent(ev) {
+  return ev.steps.map((s, i) => ({ ...s, i, status: s.status === 'in_progress' ? 'not_attempted' : s.status,
+    taken: s.time_taken_s, elapsed: s.elapsed_s }));
 }
 
+function renderSteps() {
+  let steps = null, live = false;
+  if (S && S.run) { steps = stepsFromRun(S.run); live = true; }
+  else if (S) { const ev = [...S.log].reverse().find(m => m.role === 'event'); if (ev) steps = stepsFromEvent(ev); }
+  $('clock').textContent = live ? 'live' : (steps ? 'finished' : '');
+  if (!steps) { $('steps').innerHTML = '<div class="empty">No checklist yet. Ask the assistant for help with a task.</div>'; $('now').innerHTML = ''; return; }
+  const cur = steps.find(s => s.status === 'current');
+  $('now').innerHTML = cur ? `<span class="label">STEP ${cur.i + 1} OF ${steps.length}</span>${esc(cur.instruction)}` : '';
+  $('steps').innerHTML = steps.map(s => {
+    let meta = '', timer = '';
+    if (s.status === 'completed') meta = `done in ${secs(s.taken)}`;
+    else if (s.status === 'timed_out') meta = `timed out after ${secs(s.timeout_s)}`;
+    else if (s.status === 'current') {
+      const sc = lastScores && lastScores[s.i];
+      const frac = Math.min(1, s.elapsed / s.timeout_s);
+      meta = `${secs(s.elapsed)} / ${secs(s.timeout_s)}`
+        + (sc && sc.done != null ? ` · <span class="p">done ${pct(sc.done)}</span>` : '')
+        + (s.armed ? ' · <span class="p">start seen ✓</span>'
+                   : (s.gated ? ` · <span class="pg">start ${pct(sc && sc.armed)}</span>` : ' · <span class="pg">waiting for "not done"</span>'));
+      timer = `<div class="timer ${frac > .8 ? 'late' : ''}"><div style="width:${frac * 100}%"></div></div>`;
+    } else if (s.timeout_s) meta = `up to ${secs(s.timeout_s)}`;
+    const box = s.status === 'completed' ? '✓' : (s.status === 'timed_out' ? '!' : '');
+    return `<div class="step ${s.status}"><div class="box">${box}</div><div>
+      <div class="ins">${esc(s.instruction)}</div><div class="meta">${meta}</div>${timer}</div></div>`;
+  }).join('');
+}
+
+function renderLog() {
+  if (!S) return;
+  const nearBottom = $('log').scrollHeight - $('log').scrollTop - $('log').clientHeight < 40;
+  $('log').innerHTML = S.log.map(m => `<div class="msg ${m.role}">${esc(m.text)}</div>`).join('')
+    + (S.error ? `<div class="msg error">${esc(S.error)}</div>` : '');
+  if (nearBottom) $('log').scrollTop = $('log').scrollHeight;
+  $('typing').textContent = S.thinking ? 'assistant is thinking…' : '';
+}
+
+function apply(view) {
+  if (!view || view.version == null) return;
+  S = view;
+  if (S.version !== lastVersion) { renderLog(); lastVersion = S.version; }
+  if (!S.run) lastScores = null;
+  renderSteps();
+}
+
+// ---- camera + vision loop ----------------------------------------------------
+async function setupCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+  $('video').srcObject = stream;
+}
 function grab() {
   const v = $('video'); if (!v.videoWidth) return null;
   const c = document.createElement('canvas'), s = Math.min(1, 960 / v.videoWidth);
   c.width = v.videoWidth * s; c.height = v.videoHeight * s;
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);   // unmirrored = what the camera sees
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
   return new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
 }
-
-async function loop() {
+async function visionLoop() {
   while (true) {
-    const t0 = performance.now();
-    if (running) {
-      const blob = await grab();
-      if (blob) {
-        $('tick').textContent = 'checking…'; $('tick').classList.add('busy');
-        try {
-          const r = await (await fetch('/check', { method: 'POST', body: blob, headers: {'Content-Type':'image/jpeg'} })).json();
-          last = r; history.push(r); if (history.length > 400) history.shift();
-          Object.assign(cfg, { done_at: r.done_at, armed_at: r.armed_at, current: r.current });
-          renderList(r); renderBars(r); drawChart();
-          $('tick').textContent = `t=${r.t.toFixed(1)}s · model ${r.latency.toFixed(1)}s`;
-        } catch (e) { $('tick').textContent = 'server error: ' + e; }
-        $('tick').classList.remove('busy');
-      }
+    const active = S && S.run;
+    const blob = await grab();
+    if (blob) {
+      if (active) $('badge').classList.add('busy');
+      try {
+        const r = await (await fetch('/check', { method: 'POST', body: blob, headers: {'Content-Type': 'image/jpeg'} })).json();
+        if (r.checked) { lastScores = r.scores; $('badge').textContent = `checking · ${r.latency.toFixed(2)}s/frame`; }
+        else $('badge').textContent = S && S.run ? 'checking…' : 'camera on · idle';
+        apply(r);
+      } catch (e) { $('badge').textContent = 'server error'; }
+      $('badge').classList.remove('busy');
     }
-    const wait = +$('interval').value * 1000 - (performance.now() - t0);
-    await new Promise(r => setTimeout(r, Math.max(wait, running ? 50 : 300)));
+    // as fast as the model allows while a checklist is open; otherwise just keep a fresh frame for the agent
+    await new Promise(r => setTimeout(r, active ? 30 : 1500));
+  }
+}
+async function pollLoop() {
+  while (true) {
+    try { apply(await (await fetch('/session')).json()); } catch (e) {}
+    await new Promise(r => setTimeout(r, 700));
   }
 }
 
-$('run').onclick = () => { running = !running; $('run').textContent = running ? 'Pause' : 'Resume'; $('run').classList.toggle('primary', running); };
-$('reset').onclick = async () => { const st = await (await fetch('/reset', {method:'POST'})).json(); Object.assign(cfg, st); history = []; renderList(st); renderBars(null); drawChart(); };
-$('camsel').onchange = e => setupCamera(e.target.value);
-$('save').onclick = async () => {
-  const signals = {}; document.querySelectorAll('#qs textarea').forEach(t => signals[t.dataset.k] = t.value);
-  cfg = await (await fetch('/config', { method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ signals, threshold: +$('thr').value, arm_threshold: +$('athr').value }) })).json();
-  renderBars(last);
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('input').value.trim(); if (!text) return;
+  $('input').value = '';
+  // send a fresh frame first so the agent sees the current scene
+  const blob = await grab();
+  if (blob && !(S && S.run)) { try { await fetch('/check', { method: 'POST', body: blob }); } catch (e) {} }
+  apply(await (await fetch('/chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ text }) })).json());
 };
+$('reset').onclick = async () => { apply(await (await fetch('/session/reset', { method: 'POST' })).json()); lastVersion = -1; };
 
-loadConfig().then(() => setupCamera().catch(e => $('tick').textContent = 'camera error: ' + e.message)).then(loop);
+pollLoop();
+setupCamera().then(visionLoop).catch(e => $('badge').textContent = 'camera error: ' + e.message);
+$('input').focus();
 </script>
 </body>
 </html>
