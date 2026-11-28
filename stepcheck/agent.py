@@ -31,7 +31,7 @@ from .checker import Step, Tracker
 if os.environ.get("OPENROUTER_API_KEY") and not os.environ.get("STEPCHECK_AGENT_URL"):
     API_URL = "https://openrouter.ai/api/v1/chat/completions"
     API_KEY_ENV = "OPENROUTER_API_KEY"
-    _default_model = "qwen/qwen3.8-27b"
+    _default_model = "anthropic/claude-haiku-5.5"  # vision + reliable tool calls, ~$0.0005 per agent turn
 else:
     API_URL = os.environ.get("STEPCHECK_AGENT_URL", "https://api.groq.com/openai/v1/chat/completions")
     API_KEY_ENV = os.environ.get("STEPCHECK_AGENT_KEY_ENV", "GROQ_API_KEY")
