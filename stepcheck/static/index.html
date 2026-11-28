@@ -9,8 +9,10 @@
           --green:#5ac85a; --yellow:#ffc828; --s0:#3caaff; --s1:#ff7a3c; --s2:#dc5ac8; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 -apple-system, system-ui, sans-serif; }
-  main { display:grid; grid-template-columns: minmax(0,1fr) 400px; gap:16px; padding:16px; max-width:1500px; margin:auto; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  html, body { overflow-x:hidden; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,380px); gap:16px; padding:16px; max-width:1500px; margin:auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: minmax(0,1fr); } }
+  aside { min-width:0; }
   .cam { position:relative; background:#000; border-radius:10px; overflow:hidden; }
   video { width:100%; display:block; transform:scaleX(-1); }
   .hud { position:absolute; left:16px; top:16px; background:rgba(0,0,0,.62); border-radius:10px; padding:12px 16px; min-width:280px; backdrop-filter: blur(6px); }
@@ -23,17 +25,22 @@
   .item.done .box { border:none; color:var(--green); font-size:22px; font-weight:700; }
   .item .when { margin-left:auto; font-size:12px; color:var(--green); text-decoration:none; }
   .item .sub { display:block; font-size:11px; color:var(--dim); text-decoration:none; }
+  .item .probs { display:block; font-size:13px; font-variant-numeric: tabular-nums; color:var(--dim); margin-top:2px; }
+  .item .pdone { color:var(--green); font-weight:600; }
+  .item .pgate { color:var(--yellow); }
+  .item .pgate.ok { color:var(--green); }
   .tick { position:absolute; right:12px; top:12px; font-size:12px; color:var(--dim); background:rgba(0,0,0,.6); padding:4px 8px; border-radius:6px; }
   .tick.busy { color:var(--yellow); }
   aside { display:flex; flex-direction:column; gap:12px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .card h3 { margin:0 0 10px; font-size:12px; letter-spacing:.1em; color:var(--dim); font-weight:600; }
-  .bar { display:grid; grid-template-columns: 130px 1fr 44px; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
+  .bar { display:grid; grid-template-columns: minmax(0,120px) minmax(40px,1fr) 40px; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
   .track { height:12px; background:#333; border-radius:6px; overflow:hidden; position:relative; }
   .fill { height:100%; width:0; border-radius:6px; transition: width .3s; }
   .thr { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff8; }
   .num { text-align:right; font-variant-numeric: tabular-nums; }
   canvas { width:100%; height:160px; display:block; }
+  .row select { max-width:100%; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   button, select, input { background:#2a2a2a; color:var(--text); border:1px solid #3a3a3a; border-radius:6px; padding:6px 10px; font:inherit; }
   button:hover { background:#333; cursor:pointer; }
@@ -114,9 +121,17 @@ function renderList(st) {
   $('list').innerHTML = st.steps.map((s,i) => {
     const done = st.done_at[i] != null, cur = st.current === i;
     const waiting = cur && st.armed_at[i] == null;
+    const sc = st.scores ? st.scores[i] : null;
+    const pct = v => v == null ? '–' : Math.round(v*100) + '%';
+    let probs = '';
+    if (!done && sc) {
+      probs = `<span class="probs"><span class="pdone">done ${pct(sc.done)}</span>`
+            + (cfg.gated[i] ? ` · <span class="pgate ${st.armed_at[i]!=null?'ok':''}">start seen ${st.armed_at[i]!=null?'✓':pct(sc.armed)}</span>` : '')
+            + `</span>`;
+    }
     return `<div class="item ${done?'done':''} ${cur?'current':''}">
       <span class="box">${done?'✓':''}</span>
-      <span>${s}${waiting?'<span class="sub">waiting to see the start of this step</span>':''}</span>
+      <span class="txt">${s}${waiting?'<span class="sub">waiting to see the start of this step</span>':''}${probs}</span>
       ${done?`<span class="when">${st.done_at[i].toFixed(1)}s</span>`:''}</div>`;
   }).join('');
 }

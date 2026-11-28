@@ -28,12 +28,14 @@ DEFAULT_MODEL = os.environ.get("STEPCHECK_MODEL", "mlx-community/Qwen2.5-VL-7B-I
 MAX_SIDE = int(os.environ.get("STEPCHECK_MAX_SIDE", "640"))
 
 # Yes/no questions asked on every frame.
-# (Wordings picked by comparing variants on the FPV test clip; "two separate
-# pieces" separates open/closed far better than asking "is the cap on/off".)
+# (Wordings picked by comparing variants on the FPV clip and a webcam frame.
+# "Two separate pieces" separates open/closed far better than asking "is the
+# cap on/off"; whether a marker is capped is not reliably visible end-on, so
+# step 1 completes on "two pieces seen" -> "one marker in hand, not two pieces".)
 SIGNALS: dict[str, str] = {
-    "capped_in_hand": "Is someone holding a blue marker pen that has its cap on (closed, not two separate pieces)?",
-    "uncapped": "Is the person holding two separate blue pieces: an uncapped marker in one hand and its cap in the other hand?",
-    "on_table": "Is there a blue marker pen standing or lying on the wooden table in the near foreground, with no hand touching it?",
+    "marker_in_hand": "Is someone holding a marker pen in their hand?",
+    "uncapped": "Is the person holding two separate pieces: an uncapped marker in one hand and its cap in the other hand?",
+    "on_table": "Is there a marker pen standing or lying on a table or desk surface by itself, with no hand touching it?",
 }
 
 Signals = dict[str, float]
@@ -50,11 +52,11 @@ DEFAULT_STEPS = [
     Step(
         "Put cap on pen",
         armed=lambda s: s["uncapped"],
-        done=lambda s: s["capped_in_hand"] * (1 - s["uncapped"]),
+        done=lambda s: s["marker_in_hand"] * (1 - s["uncapped"]),
     ),
     Step(
         "Put pen on table",
-        done=lambda s: s["on_table"] * (1 - s["capped_in_hand"]),
+        done=lambda s: s["on_table"] * (1 - s["marker_in_hand"]),
     ),
 ]
 

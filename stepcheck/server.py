@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image
 
@@ -68,12 +69,15 @@ def reset():
 @app.post("/check")
 async def check(req: Request):
     img = Image.open(io.BytesIO(await req.body()))
-    with lock:
-        r = checker.check(img)
-        t = round(time.time() - t_start, 1)
-        scores = tracker.update(r["signals"], t)
-        return JSONResponse({"t": t, "latency": r["latency"], "signals": r["signals"],
-                             "scores": scores, **tracker.state()})
+
+    def run():  # off the event loop, so /config and /reset stay responsive
+        with lock:
+            r = checker.check(img)
+            t = round(time.time() - t_start, 1)
+            scores = tracker.update(r["signals"], t)
+            return {"t": t, "latency": r["latency"], "signals": r["signals"], "scores": scores, **tracker.state()}
+
+    return JSONResponse(await run_in_threadpool(run))
 
 
 if __name__ == "__main__":
