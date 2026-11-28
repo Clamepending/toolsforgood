@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "checklist-landing",
+  "compatibility_date": "2026-11-20",
+  // Static landing page only (no Worker code): served from ./public
+  "assets": { "directory": "./public" },
+  "routes": [
+    { "pattern": "checklist.vibe-research.net", "custom_domain": true }
+  ]
+}

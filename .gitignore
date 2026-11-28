@@ -3,3 +3,5 @@ __pycache__/
 *.MP4
 *.mp4
 out/
+node_modules/
+.wrangler/

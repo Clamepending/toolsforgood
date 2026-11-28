@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Checklist</title>
+<meta name="description" content="Tell an assistant what you're doing. It writes a short checklist, and your camera checks off each step as you finish it.">
+<meta property="og:title" content="Checklist">
+<meta property="og:description" content="A checklist that watches you finish each step.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2334c759'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbfbfd; --text: #1d1d1f; --secondary: #6e6e73; --tertiary: #aeaeb2;
+    --sep: rgba(60,60,67,.14); --card: #fff; --blue: #0071e3; --green: #34c759;
+    --window: #fff; --window-bar: #f2f2f4; --shadow: 0 30px 80px -20px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.05);
+    --spring: cubic-bezier(.34,1.56,.64,1); --ease: cubic-bezier(.25,.1,.25,1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000; --text: #f5f5f7; --secondary: #a1a1a6; --tertiary: #636366;
+      --sep: rgba(84,84,88,.55); --card: #1c1c1e; --blue: #2997ff; --green: #30d158;
+      --window: #1c1c1e; --window-bar: #2c2c2e; --shadow: 0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.06);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--text); background: var(--bg);
+    font: 17px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 17px; color: var(--text); }
+  .brand svg { width: 22px; height: 22px; }
+  nav .src { font-size: 14px; }
+
+  header.hero { text-align: center; padding: 72px 0 48px; }
+  h1 { margin: 0 auto; max-width: 14ch; font-size: clamp(44px, 7.4vw, 80px); line-height: 1.04; font-weight: 700; letter-spacing: -.035em; }
+  .lede { margin: 22px auto 0; max-width: 34em; font-size: clamp(19px, 2.2vw, 23px); line-height: 1.38; color: var(--secondary); letter-spacing: -.01em; }
+  .status { margin-top: 30px; display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--sep); font-size: 15px; color: var(--secondary); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,.2); }
+
+  /* ---------- demo window ---------- */
+  .demo { margin: 8px auto 0; max-width: 980px; border-radius: 18px; overflow: hidden; background: var(--window); box-shadow: var(--shadow); }
+  .bar { height: 38px; background: var(--window-bar); display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--sep); }
+  .bar span { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .bar span:nth-child(2) { background: #febc2e; } .bar span:nth-child(3) { background: #28c840; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 14px; }
+  @media (max-width: 760px) { .body { grid-template-columns: 1fr; } }
+
+  .cam { position: relative; aspect-ratio: 16 / 11; border-radius: 14px; overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 10%, #3a3d46 0%, #1f2127 55%, #15161a 100%); }
+  .desk { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(#8a6a4a, #6e533a); }
+  .desk::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: rgba(255,255,255,.12); }
+  .live { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 500; color: #fff; background: rgba(30,30,32,.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 3px rgba(48,209,88,.25); }
+  .scene { position: absolute; inset: 0; }
+  .marker, .cap { position: absolute; transition: transform .9s var(--spring); }
+  .marker { left: 50%; top: 38%; width: 150px; height: 26px; margin-left: -75px; border-radius: 13px 6px 6px 13px;
+    background: linear-gradient(#f4f4f6, #d9d9de); box-shadow: inset 0 -3px 0 rgba(0,0,0,.08); }
+  .marker::after { content: ""; position: absolute; left: 18px; top: 7px; width: 70px; height: 12px; border-radius: 3px; background: #6d3fc0; opacity: .85; }
+  .marker::before { content: ""; position: absolute; right: -12px; top: 6px; width: 14px; height: 14px; border-radius: 3px 8px 8px 3px; background: #3a3a40; }
+  .cap { left: 50%; top: 38%; width: 52px; height: 30px; margin-left: 62px; margin-top: -2px; border-radius: 6px 14px 14px 6px;
+    background: linear-gradient(#7b4ed6, #5a2fb0); box-shadow: inset 0 -3px 0 rgba(0,0,0,.15); }
+  .shadow { position: absolute; left: 50%; top: 66%; width: 190px; height: 16px; margin-left: -95px; border-radius: 50%;
+    background: radial-gradient(rgba(0,0,0,.45), transparent 70%); transition: transform .9s var(--ease), opacity .9s var(--ease); opacity: .5; transform: scale(.7); }
+  /* scene states */
+  .scene[data-s="open"] .cap { transform: translate(70px, -14px) rotate(8deg); }
+  .scene[data-s="open"] .marker { transform: translateX(-34px); }
+  .scene[data-s="down"] .marker, .scene[data-s="down"] .cap { transform: translateY(118px); }
+  .scene[data-s="down"] .shadow { transform: translateY(42px) scale(1); opacity: 1; }
+
+  .caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 16px 10px; border-radius: 14px; text-align: center;
+    color: #fff; background: rgba(30,30,32,.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); white-space: nowrap;
+    transition: opacity .35s var(--ease); }
+  .caption small { display: block; font-size: 11px; color: rgba(255,255,255,.7); }
+  .caption span { font-size: 16px; font-weight: 600; }
+  .caption.off { opacity: 0; }
+  .seal { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+  .seal.show { animation: seal 2s var(--ease) forwards; }
+  .seal svg { width: 96px; height: 96px; filter: drop-shadow(0 10px 30px rgba(0,0,0,.4)); }
+  .seal circle { fill: var(--green); transform-origin: center; }
+  .seal path { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 34; stroke-dashoffset: 34; }
+  .seal.show circle { animation: pop .55s var(--spring) both; }
+  .seal.show path { animation: draw .4s var(--ease) .25s forwards; }
+  @keyframes seal { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes pop { from { transform: scale(.3); } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+
+  .side { border-radius: 14px; background: var(--bg); border: 1px solid var(--sep); padding: 14px 6px 8px; text-align: left; }
+  .side h3 { margin: 0 10px 6px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; display: flex; justify-content: space-between; align-items: baseline; }
+  .side h3 span { font-size: 13px; font-weight: 400; color: var(--secondary); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .row { position: relative; display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding: 9px 10px; border-radius: 12px; transition: background .4s var(--ease), opacity .6s var(--ease) .5s; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 44px; right: 10px; height: 1px; background: var(--sep); }
+  .row.cur { background: color-mix(in srgb, var(--blue) 9%, transparent); }
+  .row.cur::before, .row.cur + .row::before { opacity: 0; }
+  .row.done { opacity: .55; }
+  .row.flash { animation: glow 1.1s var(--ease); }
+  @keyframes glow { 0% { background: color-mix(in srgb, var(--green) 24%, transparent); } }
+  .check { width: 22px; height: 22px; overflow: visible; }
+  .check .ring { fill: none; stroke: var(--tertiary); stroke-width: 1.6; transition: stroke .3s; }
+  .row.cur .check .ring { stroke: var(--blue); stroke-width: 2; }
+  .check .fill { fill: var(--green); transform-origin: 11px 11px; transform: scale(0); transition: transform .45s var(--spring); }
+  .check .tick { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .3s var(--ease) .18s; }
+  .row.done .check .fill { transform: scale(1); } .row.done .check .tick { stroke-dashoffset: 0; }
+  .label { font-size: 15px; line-height: 1.3; background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0% 1.5px;
+    transition: background-size .4s var(--ease) .3s, color .4s var(--ease) .3s; }
+  .row.done .label { background-size: 100% 1.5px; color: var(--secondary); }
+  .meta { font-size: 12px; color: var(--secondary); margin-top: 2px; min-height: 16px; font-variant-numeric: tabular-nums; }
+  .meta.ok { color: var(--green); font-weight: 500; }
+  .row:not(.cur) .meta { display: none; }
+  .chat { margin: 10px 8px 4px; padding-top: 10px; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .b { max-width: 88%; padding: 6px 11px; border-radius: 15px; }
+  .b.u { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 5px; }
+  .b.a { align-self: flex-start; background: color-mix(in srgb, var(--tertiary) 28%, transparent); border-bottom-left-radius: 5px; }
+
+  /* ---------- how it works ---------- */
+  section.how { padding: 120px 0 40px; }
+  section.how h2 { margin: 0 0 48px; font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; font-weight: 700; letter-spacing: -.03em; max-width: 16ch; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; counter-reset: s; }
+  @media (max-width: 760px) { .steps { grid-template-columns: 1fr; gap: 28px; } }
+  .steps li { counter-increment: s; border-top: 1px solid var(--sep); padding-top: 18px; }
+  .steps li::before { content: counter(s); display: block; font-size: 15px; font-weight: 600; color: var(--blue); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .steps h3 { margin: 0 0 8px; font-size: 21px; font-weight: 600; letter-spacing: -.015em; }
+  .steps p { margin: 0; color: var(--secondary); max-width: 30em; }
+
+  section.notes { padding: 72px 0 40px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+  @media (max-width: 760px) { section.notes { grid-template-columns: 1fr; } }
+  section.notes h3 { margin: 0 0 8px; font-size: 21px; font-weight: 600; letter-spacing: -.015em; }
+  section.notes p { margin: 0; color: var(--secondary); max-width: 32em; }
+
+  footer { padding: 56px 0 64px; font-size: 13px; color: var(--secondary); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; border-top: 1px solid var(--sep); margin-top: 64px; }
+  footer a { color: var(--secondary); } footer a:hover { color: var(--text); }
+
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); outline-offset: 3px; border-radius: 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/" aria-label="Checklist home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#34c759"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Checklist
+    </a>
+    <a class="src" href="https://github.com/Clamepending/toolsforgood">Source on GitHub</a>
+  </nav>
+
+  <header class="hero">
+    <h1>A checklist that watches you finish.</h1>
+    <p class="lede">Tell the assistant what you're working on. It writes a short checklist, and your camera ticks off each step the moment you've done it.</p>
+    <div class="status"><i></i>In testing. Public version coming soon.</div>
+  </header>
+
+  <div class="demo" aria-label="Animated example: the checklist ticks off uncapping, recapping and setting down a marker" role="img">
+    <div class="bar"><span></span><span></span><span></span></div>
+    <div class="body">
+      <div class="cam">
+        <div class="desk"></div>
+        <div class="scene" id="scene" data-s="closed">
+          <div class="shadow"></div>
+          <div class="marker"></div>
+          <div class="cap"></div>
+        </div>
+        <div class="live"><i></i>Watching</div>
+        <div class="caption" id="cap"><small id="capStep">Step 1 of 3</small><span id="capText">Take the cap off the marker</span></div>
+        <div class="seal" id="seal"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="25"/><path d="M15 27l7.5 7.5L38 19"/></svg></div>
+      </div>
+      <div class="side">
+        <h3>Steps <span id="count">0 of 3</span></h3>
+        <div id="rows"></div>
+        <div class="chat">
+          <div class="b u">I want to practice with my marker</div>
+          <div class="b a">Here's your checklist. I'll tick steps off as I see them.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="how">
+    <h2>You do the task. It keeps track.</h2>
+    <ol class="steps">
+      <li><h3>Say what you're doing</h3><p>Type a task, like tidying your desk or practicing a routine. The assistant can see your camera, so it plans around what's actually in front of you.</p></li>
+      <li><h3>Get a short checklist</h3><p>It breaks the task into small steps and shows them next to your camera, one at a time. No timers, no pressure.</p></li>
+      <li><h3>Steps check themselves off</h3><p>A vision model looks at your camera about once a second and checks off each step when it sees it done. For steps that happen out of view, you tap Done.</p></li>
+    </ol>
+  </section>
+
+  <section class="notes">
+    <div><h3>It waits for the change</h3><p>A step only counts once the camera has seen it not done and then done, so a marker that was already capped doesn't tick off "put the cap back on".</p></div>
+    <div><h3>When it's unsure, it asks</h3><p>If a step takes a while, the assistant looks at what the camera sees and decides how to help: rephrase the step, split it up, or just check in.</p></div>
+  </section>
+
+  <footer>
+    <span>A Vibe Research project</span>
+    <a href="https://github.com/Clamepending/toolsforgood">Source on GitHub</a>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const steps = [
+    { text: 'Take the cap off the marker', scene: 'open' },
+    { text: 'Put the cap back on', scene: 'closed' },
+    { text: 'Set the marker on the desk', scene: 'down' },
+  ];
+  const CHECK = '<svg class="check" viewBox="0 0 22 22" aria-hidden="true"><circle class="ring" cx="11" cy="11" r="9.4"/><circle class="fill" cx="11" cy="11" r="10"/><path class="tick" d="M6.8 11.3l2.9 2.9 5.6-6"/></svg>';
+  const $ = id => document.getElementById(id);
+  $('rows').innerHTML = steps.map(s => `<div class="row">${CHECK}<div><div class="label">${s.text}</div><div class="meta">Watching</div></div></div>`).join('');
+  const rows = [...document.querySelectorAll('.row')];
+  const scene = $('scene');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  function setCurrent(i) {
+    rows.forEach((r, k) => r.classList.toggle('cur', k === i));
+    if (i < steps.length) {
+      $('capStep').textContent = `Step ${i + 1} of ${steps.length}`;
+      $('capText').textContent = steps[i].text;
+      $('cap').classList.remove('off');
+    } else $('cap').classList.add('off');
+  }
+  function meta(i, pct) {
+    const m = rows[i].querySelector('.meta');
+    m.textContent = pct == null ? 'Watching' : `Looks ${pct}% done`;
+    m.classList.toggle('ok', pct != null && pct >= 50);
+  }
+
+  if (reduce) {  // static, finished state
+    rows.forEach(r => r.classList.add('done')); scene.dataset.s = 'down';
+    $('count').textContent = '3 of 3'; $('cap').classList.add('off'); return;
+  }
+
+  async function loop() {
+    while (true) {
+      rows.forEach(r => r.classList.remove('done', 'flash', 'cur'));
+      scene.dataset.s = 'closed'; $('count').textContent = '0 of 3';
+      await wait(900);
+      for (let i = 0; i < steps.length; i++) {
+        setCurrent(i); meta(i, null);
+        await wait(900);
+        scene.dataset.s = steps[i].scene;           // the person does the step
+        for (const p of [12, 38, 71, 94]) { await wait(260); meta(i, p); }
+        await wait(250);
+        rows[i].classList.add('done', 'flash');      // spring fill, tick, strike-through
+        rows[i].classList.remove('cur');
+        $('count').textContent = `${i + 1} of ${steps.length}`;
+        await wait(700);
+      }
+      setCurrent(steps.length);
+      const s = $('seal'); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show');
+      await wait(3600);
+    }
+  }
+  // start when visible, so the first check-off isn't missed
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); loop(); } }, { threshold: .35 });
+  io.observe(document.querySelector('.demo'));
+})();
+</script>
+</body>
+</html>

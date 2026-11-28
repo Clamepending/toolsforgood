@@ -9,6 +9,18 @@
         "uv run python -m stepcheck.server"
       ],
       "port": 8000
+    },
+    {
+      "name": "landing",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8787",
+        "--directory",
+        "site/public"
+      ],
+      "port": 8787
     }
   ]
 }
