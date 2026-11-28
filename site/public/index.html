@@ -40,6 +40,13 @@
   header.hero { text-align: center; padding: 72px 0 48px; }
   h1 { margin: 0 auto; max-width: 14ch; font-size: clamp(44px, 7.4vw, 80px); line-height: 1.04; font-weight: 700; letter-spacing: -.035em; }
   .lede { margin: 22px auto 0; max-width: 34em; font-size: clamp(19px, 2.2vw, 23px); line-height: 1.38; color: var(--secondary); letter-spacing: -.01em; }
+  .cta { margin-top: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .download { display: inline-flex; align-items: center; gap: 9px; padding: 13px 26px; border-radius: 999px; background: var(--blue); color: #fff;
+    font-size: 17px; font-weight: 600; letter-spacing: -.01em; transition: transform .2s var(--spring), filter .2s; }
+  .download:hover { text-decoration: none; filter: brightness(1.08); }
+  .download:active { transform: scale(.96); }
+  .download svg { width: 16px; height: 16px; }
+  .req { margin: 0; font-size: 14px; color: var(--secondary); }
   .status { margin-top: 30px; display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px; border-radius: 999px;
     background: var(--card); border: 1px solid var(--sep); font-size: 15px; color: var(--secondary); }
   .status i { width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; box-shadow: 0 0 0 3px rgba(255,159,10,.2); }
@@ -171,7 +178,13 @@
   <header class="hero">
     <h1>A checklist that watches you finish.</h1>
     <p class="lede">Tell the assistant what you're working on. It writes a short checklist, and your camera ticks off each step the moment you've done it.</p>
-    <div class="status"><i></i>In testing. Public version coming soon.</div>
+    <div class="cta">
+      <a class="download" href="/Checklist.dmg" download>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8.5M4.5 7.5L8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Mac
+      </a>
+      <p class="req">For Apple silicon Macs on macOS 13 or later. First launch sets up and downloads about 6 GB.</p>
+    </div>
   </header>
 
   <div class="demo" aria-label="Animated example: the checklist ticks off uncapping, recapping and setting down a marker" role="img">

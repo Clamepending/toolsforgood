@@ -60,12 +60,12 @@
   @keyframes draw { to { stroke-dashoffset: 0; } }
 
   /* ---------- composer ---------- */
-  .composer { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 999px;
-    background: var(--surface); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
-    box-shadow: var(--shadow); border: 1px solid var(--sep); }
-  .composer input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 16px; padding: 8px 0; }
+  .composer { display: flex; align-items: center; gap: 8px; margin: 4px 12px 12px; padding: 5px 5px 5px 16px; border-radius: 999px;
+    background: var(--bg); border: 1px solid var(--sep); }
+  .composer:focus-within { border-color: color-mix(in srgb, var(--blue) 60%, var(--sep)); }
+  .composer input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 15px; padding: 7px 0; }
   .composer input::placeholder { color: var(--tertiary); }
-  .send { width: 34px; height: 34px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center;
+  .send { width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center;
     transition: transform .2s var(--spring), opacity .2s; flex: none; }
   .send:disabled { opacity: .35; cursor: default; }
   .send:not(:disabled):active { transform: scale(.88); }
@@ -150,12 +150,6 @@
       <div class="caption glass hidden" id="caption"><small id="capStep"></small><span id="capText"></span></div>
       <div class="seal" id="seal"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="25"/><path d="M15 27l7.5 7.5L38 19"/></svg></div>
     </div>
-    <form class="composer" id="form">
-      <input id="input" autocomplete="off" placeholder="Ask for help with a task" aria-label="Message the assistant">
-      <button class="send" id="send" type="submit" aria-label="Send" disabled>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </form>
   </main>
 
   <aside class="sheet">
@@ -167,6 +161,12 @@
         <div class="hint" id="hint">Say what you're working on, like "help me tidy my desk".</div>
         <div class="typing" id="typing"><i></i><i></i><i></i></div>
       </div>
+      <form class="composer" id="form">
+        <input id="input" autocomplete="off" placeholder="Ask for help with a task" aria-label="Message the assistant">
+        <button class="send" id="send" type="submit" aria-label="Send" disabled>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </form>
     </section>
     <footer class="foot">
       <button id="sound" type="button" aria-pressed="true">Sound on</button>

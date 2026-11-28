@@ -29,11 +29,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         web.navigationDelegate = self
         web.setValue(false, forKey: "drawsBackground")
 
+        // Title bar sits above the page (so the page never runs under the window buttons) but is
+        // transparent over a background that matches the page, so it reads as one surface.
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 840),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Checklist"
+        window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = false
+        window.backgroundColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor.black : NSColor(srgbRed: 0xf5 / 255.0, green: 0xf5 / 255.0, blue: 0xf7 / 255.0, alpha: 1)
+        }
         window.minSize = NSSize(width: 760, height: 520)
         window.contentView = web
         window.center()

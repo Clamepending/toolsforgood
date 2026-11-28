@@ -62,12 +62,22 @@ hdiutil create -quiet -volname "Checklist" -srcfolder "$STAGE" -ov -format UDZO 
 rm -rf "$STAGE"
 codesign --force --timestamp --sign "$IDENTITY" "$DIST/Checklist.dmg"
 
-if xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+# Notary credentials: an App Store Connect API key (from the private signing folder, never this repo),
+# or a notarytool keychain profile.
+SIGNING_ENV="${SIGNING_ENV:-$HOME/Documents/vibe-research-signing/config.env}"
+[ -f "$SIGNING_ENV" ] && source "$SIGNING_ENV"
+NOTARY=()
+if [ -n "${NOTARY_API_KEY:-}" ] && [ -f "$NOTARY_API_KEY" ] && [ -n "${NOTARY_KEY_ID:-}" ] && [ -n "${NOTARY_ISSUER_ID:-}" ]; then
+  NOTARY=(--key "$NOTARY_API_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
+elif xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+  NOTARY=(--keychain-profile "$PROFILE")
+fi
+if [ ${#NOTARY[@]} -gt 0 ]; then
   echo "==> notarize"
-  xcrun notarytool submit "$DIST/Checklist.dmg" --keychain-profile "$PROFILE" --wait
+  xcrun notarytool submit "$DIST/Checklist.dmg" "${NOTARY[@]}" --wait
   xcrun stapler staple "$DIST/Checklist.dmg"
   spctl --assess --type open --context context:primary-signature -v "$DIST/Checklist.dmg" || true
 else
-  echo "==> skipping notarization (no '$PROFILE' keychain profile)"
+  echo "==> skipping notarization (no API key in $SIGNING_ENV and no '$PROFILE' keychain profile)"
 fi
 ls -lh "$DIST/Checklist.dmg"
