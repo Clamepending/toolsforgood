@@ -58,7 +58,7 @@ Writing steps:
 
 When a step times out, it is not the person's failure: never mention time, speed or being slow. Look at the frame, then either re-issue the step (maybe rephrased or split), check off what you can see was done by re-issuing the remaining steps, or ask a friendly question.
 
-Keep your spoken replies brief: a sentence or two. Do not repeat the checklist in text, the person can see it."""
+Keep your spoken replies brief: a sentence or two. When you call do_steps, always also say one short, friendly sentence to the person. Do not repeat the checklist in text, the person can see it."""
 
 DO_STEPS_TOOL = {
     "type": "function",
@@ -373,6 +373,8 @@ class Session:
                             err = f"invalid arguments: {e}"
                     if err:
                         self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps({"error": err})})
+                if started and not text:  # some models send only the tool call
+                    self.log.append({"role": "assistant", "text": "Here's your checklist. I'll tick steps off as I see them."})
                 self.error = None
                 needs_followup = bool(calls) and not started  # every call errored -> let the model retry
         except Exception as e:
