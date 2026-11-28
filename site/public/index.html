@@ -119,6 +119,21 @@
   .b.u { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 5px; }
   .b.a { align-self: flex-start; background: color-mix(in srgb, var(--tertiary) 28%, transparent); border-bottom-left-radius: 5px; }
 
+
+  /* ---------- real task clips ---------- */
+  section.real { padding: 120px 0 20px; }
+  section.real h2 { margin: 0; font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; font-weight: 700; letter-spacing: -.03em; max-width: 18ch; }
+  section.real .sub { margin: 14px 0 40px; color: var(--secondary); max-width: 36em; }
+  .clips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  @media (max-width: 900px) { .clips { grid-template-columns: 1fr; max-width: 520px; } }
+  .clip { margin: 0; border-radius: 18px; overflow: hidden; background: var(--card); border: 1px solid var(--sep); }
+  .clip video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+  .clip figcaption { padding: 14px 8px 12px; }
+  .clip h3 { margin: 0 10px 6px; font-size: 19px; font-weight: 600; letter-spacing: -.015em; display: flex; justify-content: space-between; align-items: baseline; }
+  .clip h3 .n { font-size: 13px; font-weight: 400; color: var(--secondary); font-variant-numeric: tabular-nums; }
+  .clip .speed { margin: 8px 10px 0; font-size: 12px; color: var(--tertiary); }
+  .clip .list.instant .row, .clip .list.instant .row * { transition: none !important; animation: none !important; }
+
   /* ---------- how it works ---------- */
   section.how { padding: 120px 0 40px; }
   section.how h2 { margin: 0 0 48px; font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; font-weight: 700; letter-spacing: -.03em; max-width: 16ch; }
@@ -193,6 +208,26 @@
     </ol>
   </section>
 
+
+  <section class="real">
+    <h2>Any task with steps you can see.</h2>
+    <p class="sub">Sped-up clips of real tasks, with the kind of checklist the assistant would write. Check-off times are marked by hand to illustrate.</p>
+    <div class="clips">
+      <figure class="clip" data-steps='[[2.9,"Peel the cucumber"],[5.4,"Slice the cucumber"],[6.8,"Lay out two slices of bread"],[9.7,"Add the cheese"],[12.5,"Add the cucumber slices"],[14.4,"Close the sandwich"]]'>
+        <video src="/clips/sandwich.mp4" poster="/clips/sandwich.jpg" muted playsinline preload="auto" aria-label="Making a cheese and cucumber sandwich, sped up 32 times"></video>
+        <figcaption><h3>Cheese sandwich <span class="n"></span></h3><div class="list"></div><p class="speed">8 minutes, sped up 32×</p></figcaption>
+      </figure>
+      <figure class="clip" data-steps='[[3.4,"Heat the tea, stirring"],[6.6,"Set out the cups"],[12.9,"Pour tea into every cup"]]'>
+        <video src="/clips/tea.mp4" poster="/clips/tea.jpg" muted playsinline preload="auto" aria-label="Making tea for a group, sped up 14 times"></video>
+        <figcaption><h3>Tea for twelve <span class="n"></span></h3><div class="list"></div><p class="speed">3 minutes, sped up 14×</p></figcaption>
+      </figure>
+      <figure class="clip" data-steps='[[2.75,"Add mango to the glass"],[7.75,"Pour in the milk"],[12.25,"Muddle the mango"]]'>
+        <video src="/clips/mango.mp4" poster="/clips/mango.jpg" muted playsinline preload="auto" aria-label="Making a mango drink, sped up 4 times"></video>
+        <figcaption><h3>Mango drink <span class="n"></span></h3><div class="list"></div><p class="speed">50 seconds, sped up 4×</p></figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section class="notes">
     <div><h3>It waits for the change</h3><p>A step only counts once the camera has seen it not done and then done, so a marker that was already capped doesn't tick off "put the cap back on".</p></div>
     <div><h3>When it's unsure, it asks</h3><p>If a step takes a while, the assistant looks at what the camera sees and decides how to help: rephrase the step, split it up, or just check in.</p></div>
@@ -262,6 +297,47 @@
   // start when visible, so the first check-off isn't missed
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); loop(); } }, { threshold: .35 });
   io.observe(document.querySelector('.demo'));
+})();
+</script>
+<script>
+(() => {
+  const CHECK = '<svg class="check" viewBox="0 0 22 22" aria-hidden="true"><circle class="ring" cx="11" cy="11" r="9.4"/><circle class="fill" cx="11" cy="11" r="10"/><path class="tick" d="M6.8 11.3l2.9 2.9 5.6-6"/></svg>';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('.clip').forEach(fig => {
+    const steps = JSON.parse(fig.dataset.steps), video = fig.querySelector('video'), list = fig.querySelector('.list'), n = fig.querySelector('.n');
+    list.innerHTML = steps.map(([, text]) => `<div class="row">${CHECK}<div><div class="label">${text}</div></div></div>`).join('');
+    const rows = [...list.querySelectorAll('.row')];
+    let shown = -1;
+    function render() {
+      const t = video.currentTime, done = steps.filter(([at]) => t >= at).length;
+      if (done !== shown) {
+        const back = done < shown;          // video looped: reset instantly, no animation
+        list.classList.toggle('instant', back || shown === -1);
+        rows.forEach((r, k) => {
+          const isDone = k < done;
+          if (isDone && !r.classList.contains('done') && !back && shown !== -1) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+          r.classList.toggle('done', isDone);
+          r.classList.toggle('cur', k === done);
+        });
+        if (back || shown === -1) requestAnimationFrame(() => requestAnimationFrame(() => list.classList.remove('instant')));
+        n.textContent = `${done} of ${steps.length}`;
+        shown = done;
+      }
+      if (!video.paused) requestAnimationFrame(render);
+    }
+    video.addEventListener('play', () => requestAnimationFrame(render));
+    video.addEventListener('seeked', render);
+    video.addEventListener('loadedmetadata', render);
+    video.addEventListener('timeupdate', render);  // keeps in sync even when animation frames are throttled
+    // restart without seeking (static hosting may not support range requests): reload from cache
+    video.addEventListener('ended', () => { render(); setTimeout(() => { video.load(); if (fig.dataset.visible) video.play().catch(() => {}); }, 1800); });
+    render();
+    if (reduce) { video.controls = true; return; }
+    new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { fig.dataset.visible = '1'; video.play().catch(() => {}); }
+      else { delete fig.dataset.visible; video.pause(); }
+    }), { threshold: .4 }).observe(fig);
+  });
 })();
 </script>
 </body>

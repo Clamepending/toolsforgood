@@ -12,13 +12,10 @@
     },
     {
       "name": "landing",
-      "runtimeExecutable": "python3",
+      "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8787",
-        "--directory",
-        "site/public"
+        "-c",
+        "source ~/.nvm/nvm.sh >/dev/null && nvm use 22 >/dev/null && cd site && npx wrangler dev --port 8787"
       ],
       "port": 8787
     }
