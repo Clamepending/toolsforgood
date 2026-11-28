@@ -74,7 +74,16 @@ elif xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; the
 fi
 if [ ${#NOTARY[@]} -gt 0 ]; then
   echo "==> notarize"
-  xcrun notarytool submit "$DIST/Checklist.dmg" "${NOTARY[@]}" --wait
+  # Poll ourselves: Apple's status endpoint sometimes returns transient 403s that kill `--wait`.
+  SUB=$(xcrun notarytool submit "$DIST/Checklist.dmg" "${NOTARY[@]}" --output-format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+  echo "submission $SUB"
+  for _ in $(seq 1 90); do
+    STATUS=$(xcrun notarytool info "$SUB" "${NOTARY[@]}" 2>/dev/null | awk '/status:/{print $2}')
+    echo "  status: ${STATUS:-?}"
+    case "$STATUS" in Accepted) break ;; Invalid|Rejected) xcrun notarytool log "$SUB" "${NOTARY[@]}"; exit 1 ;; esac
+    sleep 20
+  done
+  [ "$STATUS" = Accepted ] || { echo "notarization did not finish"; exit 1; }
   xcrun stapler staple "$DIST/Checklist.dmg"
   spctl --assess --type open --context context:primary-signature -v "$DIST/Checklist.dmg" || true
 else

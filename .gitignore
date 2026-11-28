@@ -7,3 +7,4 @@ node_modules/
 .wrangler/
 dist/
 dist-build.log
+site/public/Checklist.dmg
