@@ -146,7 +146,9 @@ function drawChart() {
   g.strokeStyle = '#333'; g.lineWidth = 1;
   [0, .5, 1].forEach(v => { const y = pad + (H-2*pad)*(1-v); g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); });
   if (history.length < 1) return;
-  const span = 90, tMax = Math.max(history[history.length-1].t, span), tMin = tMax - span;
+  // window grows with the session (min 30s) and scrolls after 90s, so the chart always fills the width
+  const tLast = history[history.length-1].t, tFirst = history[0].t;
+  const span = Math.min(90, Math.max(30, tLast - tFirst)), tMax = Math.max(tLast, tFirst + span), tMin = tMax - span;
   const X = t => (t - tMin) / span * W, Y = v => pad + (H-2*pad)*(1-v);
   // completion markers
   const st = history[history.length-1];
