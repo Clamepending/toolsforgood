@@ -26,8 +26,17 @@ from PIL import Image
 
 from .checker import Step, Tracker
 
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-AGENT_MODEL = os.environ.get("STEPCHECK_AGENT_MODEL", "qwen/qwen3.8-27b")
+# Any OpenAI-compatible chat API with vision + tool calling works.
+# Default: Groq. OpenRouter: set OPENROUTER_API_KEY (and optionally STEPCHECK_AGENT_MODEL).
+if os.environ.get("OPENROUTER_API_KEY") and not os.environ.get("STEPCHECK_AGENT_URL"):
+    API_URL = "https://openrouter.ai/api/v1/chat/completions"
+    API_KEY_ENV = "OPENROUTER_API_KEY"
+    _default_model = "qwen/qwen3.8-27b"
+else:
+    API_URL = os.environ.get("STEPCHECK_AGENT_URL", "https://api.groq.com/openai/v1/chat/completions")
+    API_KEY_ENV = os.environ.get("STEPCHECK_AGENT_KEY_ENV", "GROQ_API_KEY")
+    _default_model = "qwen/qwen3.8-27b"
+AGENT_MODEL = os.environ.get("STEPCHECK_AGENT_MODEL", _default_model)
 
 SYSTEM_PROMPT = """You are a hands-on assistant that guides a person through physical tasks while watching them through their laptop's front-facing webcam.
 
@@ -36,6 +45,8 @@ You can talk with the person normally. When they should do something physical, c
 do_steps returns when (a) all steps are completed, (b) the current step runs past its timeout, or (c) the person sends you a message. The result says, for every step, whether it was completed (with how long it took), timed out, was in progress, or was not attempted, followed by camera frames from those moments. Look at the frames yourself: the vision model can be wrong. Then decide: congratulate and move on, call do_steps again (e.g. re-issue the remaining steps, rephrase, split a step, change timeouts), or just talk.
 
 Writing steps:
+- Only checklist steps whose FINISHED state is clearly visible in the webcam frame. The checker sees one frame at a time, so anything that ends out of view (putting something away, throwing it out, carrying it to another room, setting it aside off-camera) cannot be checked. Rephrase such steps so they end in view (e.g. "Put the bag on the desk in front of you" instead of "Put the bag away"), or leave them out of do_steps and simply ask the person in your reply to tell you when they have done them.
+- Never put "set aside", "put away", "remove", "off the desk", "throw out" or any other step whose done_question asks whether something is gone / no longer visible into do_steps. Absence is not checkable. Example: "tidy my desk, put away the chip bag and soda can" -> do_steps only the visible part (e.g. "Hold up the chip bag" with done_question "Is the person holding a chip bag up in front of the camera?"), and in your reply ask them to put the items away and tell you when done.
 - One small, clearly visible physical action per step, in the order they must happen. Keep lists short (1 to 5 steps).
 - instruction: what the person sees in their checklist, imperative and short (e.g. "Put the cap on the pen").
 - timeout_s: a generous but realistic time for that one step, in seconds.
@@ -75,7 +86,7 @@ DO_STEPS_TOOL = {
 }
 
 
-def _call_groq(messages: list) -> dict:
+def _call_llm(messages: list) -> dict:
     body = {
         "model": AGENT_MODEL,
         "messages": messages,
@@ -84,10 +95,10 @@ def _call_groq(messages: list) -> dict:
         "temperature": 0.3,
     }
     req = urllib.request.Request(
-        GROQ_URL,
+        API_URL,
         json.dumps(body).encode(),
         {
-            "Authorization": "Bearer " + os.environ["GROQ_API_KEY"],
+            "Authorization": "Bearer " + os.environ[API_KEY_ENV],
             "Content-Type": "application/json",
             "User-Agent": "stepcheck/0.1",
         },
@@ -99,8 +110,8 @@ def _call_groq(messages: list) -> dict:
         except urllib.error.HTTPError as e:
             msg = e.read().decode()
             if e.code != 429 or attempt == 4:
-                raise RuntimeError(f"Groq {e.code}: {msg[:300]}") from None
-            # rate limited (tokens per minute): wait as long as Groq asks, then retry
+                raise RuntimeError(f"Agent API {e.code}: {msg[:300]}") from None
+            # rate limited (tokens per minute): wait as long as the API asks, then retry
             m = re.search(r"try again in ([\d.]+)(ms|s)", msg)
             wait = (float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)) if m else 2.0 * (attempt + 1)
             time.sleep(min(wait + 0.3, 30))
@@ -280,7 +291,7 @@ class Session:
         try:
             with self.lock:
                 payload = self._payload()
-            msg = _call_groq(payload)
+            msg = _call_llm(payload)
             with self.lock:
                 text = _strip_think(msg.get("content"))
                 calls = msg.get("tool_calls") or []

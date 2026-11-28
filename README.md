@@ -11,7 +11,8 @@ questions about a frame and reads P(yes) from the model's next-token logits.
 Steps, questions, and gating logic live in `stepcheck/checker.py`.
 
 ## Agent loop
-A big model on Groq (`qwen/qwen3.8-27b`, vision + tools; override with
+A big model (default Groq `qwen/qwen3.8-27b`, vision + tools; set `OPENROUTER_API_KEY`
+to use OpenRouter instead; override the model with
 `STEPCHECK_AGENT_MODEL`) chats with the user and calls
 `do_steps(steps) -> step_summaries`. Each step has an instruction, a timeout
 and yes/no questions for the local checker. The call returns when all steps
