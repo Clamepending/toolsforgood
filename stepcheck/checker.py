@@ -178,11 +178,11 @@ class Tracker:
         return bool(self.steps) and self.current is None
 
     def needed(self) -> list[str] | None:
-        """Signals the current step needs (None = all, if a step doesn't declare `uses`)."""
+        """Signals the current step needs ([] = none, e.g. a manual step)."""
         i = self.current
         if i is None:
             return []
-        return list(self.steps[i].uses) or None
+        return list(self.steps[i].uses)
 
     def timed_out(self, t: float) -> int | None:
         """Index of the current step if it has run past its timeout."""

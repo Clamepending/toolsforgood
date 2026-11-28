@@ -46,12 +46,13 @@
   .step.current .box { border-color:var(--yellow); }
   .step.completed .ins { color:var(--dim); text-decoration:line-through; }
   .step.completed .box { border:none; color:var(--green); font-size:20px; }
-  .step.timed_out .box { border-color:var(--red); color:var(--red); }
   .step.not_attempted { opacity:.55; }
   .timer { height:4px; background:#333; border-radius:2px; margin-top:6px; overflow:hidden; }
   .timer > div { height:100%; background:var(--yellow); transition:width .5s linear; }
   .timer.late > div { background:var(--red); }
   .p { color:var(--green); font-weight:600; }
+  .done-btn { margin-top:6px; background:#2b5; border-color:#2b5; color:#041; font-weight:600; padding:6px 14px; }
+  .mark-btn { padding:1px 7px; font-size:11px; border-radius:6px; color:var(--dim); margin-left:4px; }
   .pg { color:var(--yellow); }
   .chat { flex:1; min-height:160px; display:flex; flex-direction:column; }
   .log { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; }
@@ -107,7 +108,7 @@ function stepsFromRun(run) {
     return { ...s, status, i,
       taken: run.done_at[i] != null ? run.done_at[i] - run.started_at[i] : null,
       elapsed: run.current === i ? run.t - run.started_at[i] : null,
-      armed: run.armed_at[i] != null, gated: run.gated[i] };
+      armed: run.armed_at[i] != null, gated: run.gated[i], manual: (run.manual_done || []).includes(i) };
   });
 }
 function stepsFromEvent(ev) {
@@ -125,18 +126,21 @@ function renderSteps() {
   $('now').innerHTML = cur ? `<span class="label">STEP ${cur.i + 1} OF ${steps.length}</span>${esc(cur.instruction)}` : '';
   $('steps').innerHTML = steps.map(s => {
     let meta = '', timer = '';
-    if (s.status === 'completed') meta = `done in ${secs(s.taken)}`;
-    else if (s.status === 'timed_out') meta = `timed out after ${secs(s.timeout_s)}`;
+    if (s.status === 'completed') meta = (s.checked_by === 'person' || s.manual) ? 'done · ticked by you' : 'done';
+    else if (s.status === 'timed_out') meta = 'the assistant is taking a look';
     else if (s.status === 'current') {
       const sc = lastScores && lastScores[s.i];
-      const frac = Math.min(1, s.elapsed / s.timeout_s);
-      meta = `${secs(s.elapsed)} / ${secs(s.timeout_s)}`
-        + (sc && sc.done != null ? ` · <span class="p">done ${pct(sc.done)}</span>` : '')
-        + (s.armed ? ' · <span class="p">start seen ✓</span>'
-                   : (s.gated ? ` · <span class="pg">start ${pct(sc && sc.armed)}</span>` : ' · <span class="pg">waiting for "not done"</span>'));
-      timer = `<div class="timer ${frac > .8 ? 'late' : ''}"><div style="width:${frac * 100}%"></div></div>`;
-    } else if (s.timeout_s) meta = `up to ${secs(s.timeout_s)}`;
-    const box = s.status === 'completed' ? '✓' : (s.status === 'timed_out' ? '!' : '');
+      if (s.check === 'manual') {
+        meta = `tick this one off when you're done`
+          + `<div><button class="done-btn" onpointerdown="markDone()">✓ Done</button></div>`;
+      } else {
+        meta = (sc && sc.done != null ? `<span class="p">done ${pct(sc.done)}</span>` : 'watching…')
+          + (s.armed ? ' · <span class="p">start seen ✓</span>'
+                     : (s.gated ? ` · <span class="pg">start ${pct(sc && sc.armed)}</span>` : ' · <span class="pg">waiting for "not done"</span>'))
+          + ` <button class="mark-btn" onpointerdown="markDone()" title="Tick off this step yourself">mark done</button>`;
+      }
+    }
+    const box = s.status === 'completed' ? '✓' : '';
     return `<div class="step ${s.status}"><div class="box">${box}</div><div>
       <div class="ins">${esc(s.instruction)}</div><div class="meta">${meta}</div>${timer}</div></div>`;
   }).join('');
@@ -205,6 +209,11 @@ $('form').onsubmit = async e => {
   if (blob && !(S && S.run)) { try { await fetch('/check', { method: 'POST', body: blob }); } catch (e) {} }
   apply(await (await fetch('/chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ text }) })).json());
 };
+async function markDone() {
+  const blob = await grab();  // fresh frame so the agent sees the moment it was ticked off
+  if (blob) { try { await fetch('/check', { method: 'POST', body: blob }); } catch (e) {} }
+  apply(await (await fetch('/step_done', { method: 'POST' })).json());
+}
 $('reset').onclick = async () => { apply(await (await fetch('/session/reset', { method: 'POST' })).json()); lastVersion = -1; };
 
 pollLoop();

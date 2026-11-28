@@ -40,20 +40,23 @@ AGENT_MODEL = os.environ.get("STEPCHECK_AGENT_MODEL", _default_model)
 
 SYSTEM_PROMPT = """You are a hands-on assistant that guides a person through physical tasks while watching them through their laptop's front-facing webcam.
 
-You can talk with the person normally. When they should do something physical, call do_steps with a short ordered checklist. The checklist appears next to their camera feed. A small local vision model watches the camera about once per second and ticks off the current step when it sees it completed.
+You can talk with the person normally. When they should do something physical, call do_steps with a short ordered checklist. The checklist appears next to their camera feed. A small local vision model watches the camera about once per second and ticks off the current camera step when it sees it completed.
 
-do_steps returns when (a) all steps are completed, (b) the current step runs past its timeout, or (c) the person sends you a message. The result says, for every step, whether it was completed (with how long it took), timed out, was in progress, or was not attempted, followed by camera frames from those moments. Look at the frames yourself: the vision model can be wrong. Then decide: congratulate and move on, call do_steps again (e.g. re-issue the remaining steps, rephrase, split a step, change timeouts), or just talk.
+do_steps returns when (a) all steps are completed, (b) the current step runs past its timeout, or (c) the person sends you a message. The person can also tick off any current step themselves. The result says, for every step, whether it was completed (with how long it took and whether the camera or the person checked it off), timed out, was in progress, or was not attempted, followed by camera frames from those moments. Look at the frames yourself: the vision model can be wrong. Then decide: congratulate and move on, call do_steps again (e.g. re-issue the remaining steps, rephrase, split a step, change timeouts), or just talk.
 
 Writing steps:
-- Only checklist steps whose FINISHED state is clearly visible in the webcam frame. The checker sees one frame at a time, so anything that ends out of view (putting something away, throwing it out, carrying it to another room, setting it aside off-camera) cannot be checked. Rephrase such steps so they end in view (e.g. "Put the bag on the desk in front of you" instead of "Put the bag away"), or leave them out of do_steps and simply ask the person in your reply to tell you when they have done them.
-- Never put "set aside", "put away", "remove", "off the desk", "throw out" or any other step whose done_question asks whether something is gone / no longer visible into do_steps. Absence is not checkable. Example: "tidy my desk, put away the chip bag and soda can" -> do_steps only the visible part (e.g. "Hold up the chip bag" with done_question "Is the person holding a chip bag up in front of the camera?"), and in your reply ask them to put the items away and tell you when done.
-- One small, clearly visible physical action per step, in the order they must happen. Keep lists short (1 to 5 steps).
+- For any task with physical steps, ALWAYS call do_steps so the person gets a checklist. Never just list steps in text.
+- Each step has verify_by "camera" (default) or "person". The camera checker sees one frame at a time, so it can only confirm end states that are VISIBLE in the webcam frame. Anything that ends out of view or is defined by absence (putting something away, throwing it out, carrying it elsewhere, wiping, cleaning, "set aside") must use verify_by "person": the person ticks it off themselves with a Done button. Person-verified steps need no questions.
+- Most steps should be camera steps; person-verified is the exception. Picking something up, holding it, putting it on the desk in view, opening/closing something in view: all camera steps. Only the part that happens out of view (e.g. "put it in your bag", "throw it out") is verify_by "person", and never write a done_question that asks whether something is gone or no longer visible. A list made only of person-verified steps is almost always wrong. Example: "tidy my desk: put away the chip bag and soda can" -> [{"instruction": "Pick up the chip bag", "verify_by": "camera", "timeout_s": 20, "done_question": "Is the person holding a chip bag in their hand?"}, {"instruction": "Put the chip bag away", "verify_by": "person", "timeout_s": 60}, ...].
+- One small physical action per step, in the order they must happen. Keep lists short (1 to 5 steps).
 - instruction: what the person sees in their checklist, imperative and short (e.g. "Put the cap on the pen").
-- timeout_s: a generous but realistic time for that one step, in seconds.
-- done_question: a yes/no question about a SINGLE webcam frame whose answer is "yes" only once the step is done. Describe the visible end state concretely (objects, hands, positions), not the action. Webcam view: the person is facing the camera; their desk may be partly visible at the bottom. The checker only waits for "no" then "yes", so the end state must be visible.
-- start_question (optional): a yes/no question that is "yes" while the step is clearly underway or not yet done, and that you only need when the end state might already be true before the step starts (e.g. the pen is already capped before the user uncaps and recaps it). Otherwise omit it.
+- timeout_s: a generous but realistic time for that one step, in seconds. The person never sees timeouts; a timeout just hands control back to you so you can look at the frame and help.
+- done_question (camera steps): a yes/no question about a SINGLE webcam frame whose answer is "yes" only once the step is done. Describe the visible end state concretely (objects, hands, positions), not the action. Webcam view: the person is facing the camera; their desk may be partly visible at the bottom. The checker only waits for "no" then "yes", so the end state must be visible.
+- start_question (optional, camera steps): a yes/no question that is "yes" while the step is clearly underway or not yet done, and that you only need when the end state might already be true before the step starts (e.g. the pen is already capped before the user uncaps and recaps it). Otherwise omit it.
 - Avoid relying on small details (whether a cap is on, text, colors that may differ). Prefer big, obvious states like "two separate pieces in two hands" or "an object on the desk with no hand touching it".
 - Example that works well: uncap a marker -> done_question "Is the person holding two separate pieces: a marker in one hand and its cap in the other?". Recap it -> done_question "Is the person holding a marker as one single piece, with no separate cap in either hand?". (Asking "is the cap on?" works badly: the cap is too small to judge.)
+
+When a step times out, it is not the person's failure: never mention time, speed or being slow. Look at the frame, then either re-issue the step (maybe rephrased or split), check off what you can see was done by re-issuing the remaining steps, or ask a friendly question.
 
 Keep your spoken replies brief: a sentence or two. Do not repeat the checklist in text, the person can see it."""
 
@@ -61,7 +64,7 @@ DO_STEPS_TOOL = {
     "type": "function",
     "function": {
         "name": "do_steps",
-        "description": "Show an ordered checklist of physical steps next to the user's camera and wait while a vision model checks them off. Returns step summaries when all steps are done, a step times out, or the user sends a message.",
+        "description": "Show an ordered checklist of physical steps next to the user's camera and wait while a vision model (or the user, for manual steps) checks them off. Returns step summaries when all steps are done, a step times out, or the user sends a message.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -73,10 +76,11 @@ DO_STEPS_TOOL = {
                         "properties": {
                             "instruction": {"type": "string", "description": "Short imperative shown to the user."},
                             "timeout_s": {"type": "number", "description": "Seconds the step may take once it becomes current."},
-                            "done_question": {"type": "string", "description": "Yes/no question about one webcam frame; yes once the step is done."},
-                            "start_question": {"type": "string", "description": "Optional yes/no question that is yes before/while the step is underway."},
+                            "verify_by": {"type": "string", "enum": ["camera", "person"], "description": "camera: the vision model checks done_question. person: the person ticks it off (only when the end state is out of view)."},
+                            "done_question": {"type": "string", "description": "Camera steps: yes/no question about one webcam frame; yes once the step is done."},
+                            "start_question": {"type": "string", "description": "Camera steps, optional: yes/no question that is yes before/while the step is underway."},
                         },
-                        "required": ["instruction", "timeout_s", "done_question"],
+                        "required": ["instruction", "timeout_s"],
                     },
                 }
             },
@@ -109,6 +113,8 @@ def _call_llm(messages: list) -> dict:
                 return json.load(r)["choices"][0]["message"]
         except urllib.error.HTTPError as e:
             msg = e.read().decode()
+            if e.code == 400 and "tool_use_failed" in msg and attempt < 2:
+                continue  # model emitted a malformed tool call; sampling again usually fixes it
             if e.code != 429 or attempt == 4:
                 raise RuntimeError(f"Agent API {e.code}: {msg[:300]}") from None
             # rate limited (tokens per minute): wait as long as the API asks, then retry
@@ -117,6 +123,7 @@ def _call_llm(messages: list) -> dict:
             time.sleep(min(wait + 0.3, 30))
 
 
+MAX_RESULT_IMAGES = 2  # model limit is 3 images per request; leave room
 AGENT_IMG_SIDE = 512  # frames sent to the big model are downscaled: ~4x fewer input tokens
 
 
@@ -142,15 +149,43 @@ class Run:
     signals: dict[str, str]
     t0: float = field(default_factory=time.time)
     frames: dict[int, bytes] = field(default_factory=dict)  # step index -> frame at completion/timeout
+    manual_done: set = field(default_factory=set)  # steps the person ticked off themselves
 
     @property
     def t(self) -> float:
         return round(time.time() - self.t0, 1)
 
 
+_ALIASES = {"done_question": ("done_question", "check_done", "done", "done_check", "question"),
+            "start_question": ("start_question", "check_start", "start", "start_check")}
+
+
+def _normalize(s: dict):
+    """Accept the field-name variants models tend to invent; decide camera vs manual."""
+    for key, names in _ALIASES.items():
+        v = next((s[n] for n in names if isinstance(s.get(n), str) and s[n].strip()), None)
+        if v:
+            s[key] = v.strip()
+    mode = str(s.get("verify_by") or s.get("check") or "camera").lower()
+    absence = re.search(r"no longer|not visible|isn't visible|out of (view|frame)|\bgone\b|disappear|absent",
+                        s.get("done_question", ""), re.I)  # absence can't be verified from one frame
+    s["check"] = ("manual" if mode in ("person", "manual", "user", "human") or not s.get("done_question") or absence
+                  else "camera")
+
+
+def _manual(sig):  # manual steps are never scored by the vision model
+    raise KeyError("manual")
+
+
 def build_run(tool_call_id: str, spec: list[dict]) -> Run:
     steps, signals = [], {}
     for i, s in enumerate(spec):
+        _normalize(s)
+        if s["check"] == "manual":
+            s["check"] = "manual"
+            steps.append(Step(s["instruction"], done=_manual, uses=(), timeout_s=float(s.get("timeout_s") or 120)))
+            continue
+        s["check"] = "camera"
         dk, sk = f"s{i + 1}_done", f"s{i + 1}_start"
         signals[dk] = s["done_question"]
         uses = [dk]
@@ -223,6 +258,22 @@ class Session:
                 return
         self._think_async()
 
+    def mark_done(self, frame: bytes | None):
+        """The person ticked off the current step (manual step, or overriding the camera)."""
+        with self.lock:
+            run = self.run
+            if run is None or run.tracker.current is None:
+                return
+            i, t = run.tracker.current, run.t
+            run.tracker.done_at[i] = t
+            if i + 1 < len(run.tracker.steps):
+                run.tracker.started_at[i + 1] = t
+            run.manual_done.add(i)
+            if frame:
+                run.frames[i] = frame
+            self.version += 1
+        self.on_tick(frame)
+
     # ---- internals ----------------------------------------------------
     def _end_run(self, reason: str, frame: bytes | None, user_text: str | None = None):
         run, self.run = self.run, None
@@ -232,7 +283,8 @@ class Session:
         for i, s in enumerate(run.spec):
             item = {"step": i + 1, "instruction": s["instruction"]}
             if tr.done_at[i] is not None:
-                item.update(status="completed", time_taken_s=round(tr.done_at[i] - tr.started_at[i], 1))
+                item.update(status="completed", time_taken_s=round(tr.done_at[i] - tr.started_at[i], 1),
+                            checked_by="person" if i in run.manual_done else "camera")
                 img = run.frames.get(i)
             elif i == cur:
                 elapsed = round(t - (tr.started_at[i] or 0), 1)
@@ -246,9 +298,12 @@ class Session:
                 item.update(status="not_attempted")
                 img = None
             if img:
-                images.append((i + 1, item["status"], img))
-                item["frame"] = f"image {len(images)} below"
+                images.append((i + 1, item["status"], img, item))
             summaries.append(item)
+        images = images[-MAX_RESULT_IMAGES:]  # model accepts few images; keep the most recent moments
+        for n, (_, _, _, item) in enumerate(images, 1):
+            item["frame"] = f"image {n} below"
+        images = [(step, status, img) for step, status, img, _ in images]
         result = {"ended_because": reason, "steps": summaries}
         self.messages.append({"role": "tool", "tool_call_id": run.tool_call_id, "content": json.dumps(result)})
         content = []
@@ -260,7 +315,7 @@ class Session:
             content.append({"type": "text", "text": f"The user says: {user_text}"})
         if content:
             self.messages.append({"role": "user", "content": content})
-        note = {"all_steps_completed": "All steps completed", "step_timed_out": "A step timed out",
+        note = {"all_steps_completed": "All steps completed", "step_timed_out": "The assistant is checking in",
                 "user_message": "Checklist interrupted by your message"}[reason]
         self.log.append({"role": "event", "text": note, "steps": summaries})
         self.version += 1
@@ -311,7 +366,7 @@ class Session:
                     else:
                         try:
                             steps = json.loads(fn["arguments"])["steps"]
-                            assert steps and all("instruction" in s and "done_question" in s for s in steps)
+                            assert steps and all("instruction" in s for s in steps)
                             self.run = build_run(c["id"], steps)
                             started = True
                         except Exception as e:  # malformed arguments
@@ -346,6 +401,7 @@ class Session:
                 "run": None if run is None else {
                     "t": run.t,
                     "spec": run.spec,
+                    "manual_done": sorted(run.manual_done),
                     **run.tracker.state(),
                 },
             }

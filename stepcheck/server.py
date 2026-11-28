@@ -69,6 +69,12 @@ async def chat(req: Request):
     return session.view()
 
 
+@app.post("/step_done")
+async def step_done():
+    await run_in_threadpool(session.mark_done, last_frame)
+    return session.view()
+
+
 @app.post("/session/reset")
 def reset_session():
     session.reset()
@@ -85,6 +91,9 @@ async def check(req: Request):
         return {"checked": False, **session.view()}
 
     def work():
+        if not run.tracker.needed():  # manual step: nothing for the camera to check
+            session.on_tick(frame)
+            return {"checked": False}
         img = Image.open(io.BytesIO(frame))
         with model_lock:
             checker.signals = run.signals
