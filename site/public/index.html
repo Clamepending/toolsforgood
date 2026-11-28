@@ -59,29 +59,14 @@
   .body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; padding: 14px; }
   @media (max-width: 760px) { .body { grid-template-columns: 1fr; } }
 
-  .cam { position: relative; aspect-ratio: 16 / 11; border-radius: 14px; overflow: hidden;
-    background: radial-gradient(120% 90% at 50% 10%, #3a3d46 0%, #1f2127 55%, #15161a 100%); }
-  .desk { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(#8a6a4a, #6e533a); }
-  .desk::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: rgba(255,255,255,.12); }
+  .cam { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .live { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px;
     font-size: 12px; font-weight: 500; color: #fff; background: rgba(30,30,32,.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   .live i { width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 3px rgba(48,209,88,.25); }
-  .scene { position: absolute; inset: 0; }
-  .marker, .cap { position: absolute; transition: transform .9s var(--spring); }
-  .marker { left: 50%; top: 38%; width: 150px; height: 26px; margin-left: -75px; border-radius: 13px 6px 6px 13px;
-    background: linear-gradient(#f4f4f6, #d9d9de); box-shadow: inset 0 -3px 0 rgba(0,0,0,.08); }
-  .marker::after { content: ""; position: absolute; left: 18px; top: 7px; width: 70px; height: 12px; border-radius: 3px; background: #6d3fc0; opacity: .85; }
-  .marker::before { content: ""; position: absolute; right: -12px; top: 6px; width: 14px; height: 14px; border-radius: 3px 8px 8px 3px; background: #3a3a40; }
-  .cap { left: 50%; top: 38%; width: 52px; height: 30px; margin-left: 62px; margin-top: -2px; border-radius: 6px 14px 14px 6px;
-    background: linear-gradient(#7b4ed6, #5a2fb0); box-shadow: inset 0 -3px 0 rgba(0,0,0,.15); }
-  .shadow { position: absolute; left: 50%; top: 66%; width: 190px; height: 16px; margin-left: -95px; border-radius: 50%;
-    background: radial-gradient(rgba(0,0,0,.45), transparent 70%); transition: transform .9s var(--ease), opacity .9s var(--ease); opacity: .5; transform: scale(.7); }
-  /* scene states */
-  .scene[data-s="open"] .cap { transform: translate(70px, -14px) rotate(8deg); }
-  .scene[data-s="open"] .marker { transform: translateX(-34px); }
-  .scene[data-s="down"] .marker, .scene[data-s="down"] .cap { transform: translateY(118px); }
-  .scene[data-s="down"] .shadow { transform: translateY(42px) scale(1); opacity: 1; }
-
+  .speedtag { position: absolute; top: 12px; right: 12px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; color: rgba(255,255,255,.85);
+    background: rgba(30,30,32,.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); font-variant-numeric: tabular-nums; }
+  .side .list.instant .row, .side .list.instant .row * { transition: none !important; animation: none !important; }
   .caption { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 16px 10px; border-radius: 14px; text-align: center;
     color: #fff; background: rgba(30,30,32,.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); white-space: nowrap;
     transition: opacity .35s var(--ease); }
@@ -99,6 +84,7 @@
   @keyframes pop { from { transform: scale(.3); } }
   @keyframes draw { to { stroke-dashoffset: 0; } }
 
+  .demo-note { margin: 14px auto 0; text-align: center; font-size: 12px; color: var(--tertiary); }
   .side { border-radius: 14px; background: var(--bg); border: 1px solid var(--sep); padding: 14px 6px 8px; text-align: left; }
   .side h3 { margin: 0 10px 6px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; display: flex; justify-content: space-between; align-items: baseline; }
   .side h3 span { font-size: 13px; font-weight: 400; color: var(--secondary); letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -131,7 +117,7 @@
   section.real { padding: 120px 0 20px; }
   section.real h2 { margin: 0; font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; font-weight: 700; letter-spacing: -.03em; max-width: 18ch; }
   section.real .sub { margin: 14px 0 40px; color: var(--secondary); max-width: 36em; }
-  .clips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .clips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; max-width: 820px; margin: 0 auto; }
   @media (max-width: 900px) { .clips { grid-template-columns: 1fr; max-width: 520px; } }
   .clip { margin: 0; border-radius: 18px; overflow: hidden; background: var(--card); border: 1px solid var(--sep); }
   .clip video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
@@ -187,30 +173,27 @@
     </div>
   </header>
 
-  <div class="demo" aria-label="Animated example: the checklist ticks off uncapping, recapping and setting down a marker" role="img">
+  <div class="demo">
     <div class="bar"><span></span><span></span><span></span></div>
     <div class="body">
       <div class="cam">
-        <div class="desk"></div>
-        <div class="scene" id="scene" data-s="closed">
-          <div class="shadow"></div>
-          <div class="marker"></div>
-          <div class="cap"></div>
-        </div>
+        <video id="heroVid" src="/clips/sandwich.mp4" poster="/clips/sandwich.jpg" muted playsinline preload="auto" aria-label="Real footage: making a cheese and cucumber sandwich, sped up 32 times, while the checklist ticks off each step"></video>
         <div class="live"><i></i>Watching</div>
-        <div class="caption" id="cap"><small id="capStep">Step 1 of 3</small><span id="capText">Take the cap off the marker</span></div>
+        <div class="speedtag">32× speed</div>
+        <div class="caption" id="cap"><small id="capStep">Step 1 of 6</small><span id="capText"></span></div>
         <div class="seal" id="seal"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="25"/><path d="M15 27l7.5 7.5L38 19"/></svg></div>
       </div>
       <div class="side">
-        <h3>Steps <span id="count">0 of 3</span></h3>
-        <div id="rows"></div>
+        <h3>Steps <span id="count">0 of 6</span></h3>
+        <div class="list" id="rows"></div>
         <div class="chat">
-          <div class="b u">I want to practice with my marker</div>
+          <div class="b u">I'm making a cheese and cucumber sandwich</div>
           <div class="b a">Here's your checklist. I'll tick steps off as I see them.</div>
         </div>
       </div>
     </div>
   </div>
+  <p class="demo-note">Real footage, sped up. Check-off times are marked by hand to illustrate.</p>
 
   <section class="how">
     <h2>You do the task. It keeps track.</h2>
@@ -223,13 +206,9 @@
 
 
   <section class="real">
-    <h2>Any task with steps you can see.</h2>
+    <h2>Works for any task with steps you can see.</h2>
     <p class="sub">Sped-up clips of real tasks, with the kind of checklist the assistant would write. Check-off times are marked by hand to illustrate.</p>
     <div class="clips">
-      <figure class="clip" data-steps='[[2.9,"Peel the cucumber"],[5.4,"Slice the cucumber"],[6.8,"Lay out two slices of bread"],[9.7,"Add the cheese"],[12.5,"Add the cucumber slices"],[14.4,"Close the sandwich"]]'>
-        <video src="/clips/sandwich.mp4" poster="/clips/sandwich.jpg" muted playsinline preload="auto" aria-label="Making a cheese and cucumber sandwich, sped up 32 times"></video>
-        <figcaption><h3>Cheese sandwich <span class="n"></span></h3><div class="list"></div><p class="speed">8 minutes, sped up 32×</p></figcaption>
-      </figure>
       <figure class="clip" data-steps='[[3.4,"Heat the tea, stirring"],[6.6,"Set out the cups"],[12.9,"Pour tea into every cup"]]'>
         <video src="/clips/tea.mp4" poster="/clips/tea.jpg" muted playsinline preload="auto" aria-label="Making tea for a group, sped up 14 times"></video>
         <figcaption><h3>Tea for twelve <span class="n"></span></h3><div class="list"></div><p class="speed">3 minutes, sped up 14×</p></figcaption>
@@ -254,62 +233,53 @@
 
 <script>
 (() => {
-  const steps = [
-    { text: 'Take the cap off the marker', scene: 'open' },
-    { text: 'Put the cap back on', scene: 'closed' },
-    { text: 'Set the marker on the desk', scene: 'down' },
-  ];
+  const steps = [[2.9, 'Peel the cucumber'], [5.4, 'Slice the cucumber'], [6.8, 'Lay out two slices of bread'],
+                 [9.7, 'Add the cheese'], [12.5, 'Add the cucumber slices'], [14.4, 'Close the sandwich']];
   const CHECK = '<svg class="check" viewBox="0 0 22 22" aria-hidden="true"><circle class="ring" cx="11" cy="11" r="9.4"/><circle class="fill" cx="11" cy="11" r="10"/><path class="tick" d="M6.8 11.3l2.9 2.9 5.6-6"/></svg>';
   const $ = id => document.getElementById(id);
-  $('rows').innerHTML = steps.map(s => `<div class="row">${CHECK}<div><div class="label">${s.text}</div><div class="meta">Watching</div></div></div>`).join('');
-  const rows = [...document.querySelectorAll('.row')];
-  const scene = $('scene');
+  const video = $('heroVid'), list = $('rows'), seal = $('seal');
+  list.innerHTML = steps.map(([, t]) => `<div class="row">${CHECK}<div><div class="label">${t}</div></div></div>`).join('');
+  const rows = [...list.querySelectorAll('.row')];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-
-  function setCurrent(i) {
-    rows.forEach((r, k) => r.classList.toggle('cur', k === i));
-    if (i < steps.length) {
-      $('capStep').textContent = `Step ${i + 1} of ${steps.length}`;
-      $('capText').textContent = steps[i].text;
-      $('cap').classList.remove('off');
-    } else $('cap').classList.add('off');
-  }
-  function meta(i, pct) {
-    const m = rows[i].querySelector('.meta');
-    m.textContent = pct == null ? 'Watching' : `Looks ${pct}% done`;
-    m.classList.toggle('ok', pct != null && pct >= 50);
-  }
-
-  if (reduce) {  // static, finished state
-    rows.forEach(r => r.classList.add('done')); scene.dataset.s = 'down';
-    $('count').textContent = '3 of 3'; $('cap').classList.add('off'); return;
-  }
-
-  async function loop() {
-    while (true) {
-      rows.forEach(r => r.classList.remove('done', 'flash', 'cur'));
-      scene.dataset.s = 'closed'; $('count').textContent = '0 of 3';
-      await wait(900);
-      for (let i = 0; i < steps.length; i++) {
-        setCurrent(i); meta(i, null);
-        await wait(900);
-        scene.dataset.s = steps[i].scene;           // the person does the step
-        for (const p of [12, 38, 71, 94]) { await wait(260); meta(i, p); }
-        await wait(250);
-        rows[i].classList.add('done', 'flash');      // spring fill, tick, strike-through
-        rows[i].classList.remove('cur');
-        $('count').textContent = `${i + 1} of ${steps.length}`;
-        await wait(700);
+  let shown = -1;
+  function render() {
+    const t = video.currentTime, done = steps.filter(([at]) => t >= at).length;
+    if (done !== shown) {
+      const back = done < shown, first = shown === -1;   // looped or first paint: no animation
+      list.classList.toggle('instant', back || first);
+      rows.forEach((r, k) => {
+        const isDone = k < done;
+        if (isDone && !r.classList.contains('done') && !back && !first) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+        r.classList.toggle('done', isDone);
+        if (!isDone) r.classList.remove('flash');  // else the glow replays when the clip loops
+        r.classList.toggle('cur', k === done);
+      });
+      if (back || first) requestAnimationFrame(() => requestAnimationFrame(() => list.classList.remove('instant')));
+      $('count').textContent = `${done} of ${steps.length}`;
+      if (done < steps.length) {
+        $('capStep').textContent = `Step ${done + 1} of ${steps.length}`;
+        $('capText').textContent = steps[done][1];
+        $('cap').classList.remove('off');
+      } else {
+        $('cap').classList.add('off');
+        if (!back && !first) { seal.classList.remove('show'); void seal.offsetWidth; seal.classList.add('show'); }
       }
-      setCurrent(steps.length);
-      const s = $('seal'); s.classList.remove('show'); void s.offsetWidth; s.classList.add('show');
-      await wait(3600);
+      shown = done;
     }
+    if (!video.paused) requestAnimationFrame(render);
   }
-  // start when visible, so the first check-off isn't missed
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); loop(); } }, { threshold: .35 });
-  io.observe(document.querySelector('.demo'));
+  video.addEventListener('play', () => requestAnimationFrame(render));
+  video.addEventListener('loadedmetadata', render);
+  video.addEventListener('timeupdate', render);
+  // loop without seeking (static hosting may not serve range requests): reload from cache
+  let visible = false;
+  video.addEventListener('ended', () => { render(); setTimeout(() => { seal.classList.remove('show'); video.load(); if (visible) video.play().catch(() => {}); }, 2400); });
+  render();
+  if (reduce) { video.controls = true; return; }
+  new IntersectionObserver(es => es.forEach(e => {
+    visible = e.isIntersecting;
+    if (visible) video.play().catch(() => {}); else video.pause();
+  }), { threshold: .35 }).observe(document.querySelector('.demo'));
 })();
 </script>
 <script>
@@ -330,6 +300,7 @@
           const isDone = k < done;
           if (isDone && !r.classList.contains('done') && !back && shown !== -1) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
           r.classList.toggle('done', isDone);
+          if (!isDone) r.classList.remove('flash');  // else the glow replays when the clip loops
           r.classList.toggle('cur', k === done);
         });
         if (back || shown === -1) requestAnimationFrame(() => requestAnimationFrame(() => list.classList.remove('instant')));
