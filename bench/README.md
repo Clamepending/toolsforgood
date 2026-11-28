@@ -61,3 +61,27 @@ To keep up with a live camera the model needs checks/s ≥ (active steps) × (sa
 Known limits: small (θ is picked on the test set, so the best-θ numbers are optimistic); single annotator; done
 times read at 1–5 s granularity; the negatives are "never happens" only. Next: more clips, near-miss negatives
 (half circle, wrong object), already-done-at-start items, and a held-out split for picking θ.
+
+## Results (v0 baselines, Apple M3 Pro, mlx-vlm 4-bit)
+
+| model | context | checks/s | p50 ms | peak mem | AUROC (state / event) | best θ | timely acc | states | events | negatives |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Qwen2.5-VL-7B @336px (shipped) | 1 frame | 1.64 | 607 | 6.0 GB | 0.842 (0.806 / 0.943) | 0.8 | **61%** | 38% | 73% | 86% |
+| Qwen2.5-VL-3B @336px | 1 frame | 2.82 | 353 | 3.5 GB | 0.822 (0.777 / 0.934) | 0.9 | 42% | 23% | 45% | 71% |
+| Qwen2.5-VL-7B @280px | 4 frames, 1 s apart | 0.78 | 1280 | 6.2 GB | **0.860** (0.808 / **0.975**) | 0.7 | 58% | 23% | **82%** | 86% |
+
+Full tables (θ sweep, per item): `uv run python -m bench.score out/bench/runs/*.json`.
+
+Takeaways:
+
+- **States are the hard part**, at every size. Failures split between low confidence (missed: recap, peel, close
+  the sandwich, fill every cup) and premature yes on partial progress (slice the cucumber at 125 s vs 175 s,
+  bread). Raw frame scores separate well (AUROC 0.8) but are noisy, so a single-trigger policy fires early or
+  never; temporal smoothing / hysteresis on top of any model is a cheap next step.
+- **Past frames help events**: event AUROC 0.943 → 0.975 and event accuracy 73% → 82% with 4 frames, at 2×
+  the latency. They don't help states.
+- **The 3B is 1.7× faster but loses calibration**: AUROC drops only 0.02, but its best θ is 0.9 and accuracy
+  falls 19 points, mostly false triggers and misses. Small models need calibration (or distillation) more than size.
+- Throughput bar for live use: 1 active step at 1 fps needs ≥ 1 check/s. Only the single-frame models clear it
+  today; a multi-frame edge model should encode frames once and reuse them across checks rather than re-encoding
+  the whole window each time.
