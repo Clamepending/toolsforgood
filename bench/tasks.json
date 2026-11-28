@@ -1,0 +1,67 @@
+{
+  "version": 0,
+  "notes": "Done times are acceptable intervals [lo, hi] in seconds of the original real-time video, hand-annotated from 1-5 s contact sheets. done=null means the step never happens in the window (negative). kind: 'state' = visible after it happens; 'event' = transient, looks like before once it's over. Videos are local only (not in git).",
+  "clips": [
+    {
+      "id": "marker", "path": "20261127152704_202613.MP4", "fps": 2,
+      "items": [
+        {"step": "Take the cap off the marker", "question": "Is the person holding two separate pieces: an uncapped marker in one hand and its cap in the other hand?", "kind": "state", "from": 6.5, "done": [8.8, 9.5]},
+        {"step": "Put the cap back on the marker", "question": "Is the person holding a marker with its cap on it, as one single piece?", "kind": "state", "from": 9.5, "done": [11.3, 12.2]},
+        {"step": "Set the marker down on the table", "question": "Is there a marker lying on a table by itself, with no hand touching it?", "kind": "state", "from": 12.2, "done": [15.0, 15.8]},
+        {"step": "Write on paper with the marker", "question": "Is the person writing on paper with a marker?", "kind": "event", "from": 0, "done": null}
+      ]
+    },
+    {
+      "id": "holding1", "path": "~/Downloads/holding_up_things.mp4", "fps": 2,
+      "items": [
+        {"step": "Hold a pen up to the camera", "question": "Is the person holding a pen up toward the camera?", "kind": "event", "from": 0, "done": [4.0, 6.5]},
+        {"step": "Hold up the clear plastic case", "question": "Is the person holding up a small clear plastic case?", "kind": "event", "from": 6.5, "done": [13.0, 15.5]},
+        {"step": "Take your glasses off", "question": "Is the person holding their glasses in their hand instead of wearing them?", "kind": "event", "from": 20.0, "done": [27.0, 31.0]},
+        {"step": "Put your glasses back on", "question": "Is the person putting glasses on their face with their hands?", "kind": "event", "from": 31.0, "done": [35.5, 38.0]},
+        {"step": "Write in the notebook", "question": "Is the person writing in a notebook with a pen?", "kind": "event", "from": 38.0, "done": [47.0, 53.5]},
+        {"step": "Fold the pink paper", "question": "Is the person folding a small piece of pink paper?", "kind": "event", "from": 55.0, "done": [63.5, 73.0]},
+        {"step": "Raise both hands", "question": "Is the person holding both open hands up in the air?", "kind": "event", "from": 74.0, "done": [80.0, 82.5]},
+        {"step": "Drink from a water bottle", "question": "Is the person drinking from a water bottle?", "kind": "event", "from": 0, "done": null},
+        {"step": "Put on a hat", "question": "Is the person wearing a hat?", "kind": "state", "from": 0, "done": null}
+      ]
+    },
+    {
+      "id": "holding2", "path": "~/Downloads/holding_things_up_2.mp4", "fps": 2,
+      "items": [
+        {"step": "Open the booklet and read it", "question": "Is the person reading an open booklet?", "kind": "event", "from": 0, "done": [17.0, 22.5]},
+        {"step": "Cut something with scissors", "question": "Is the person holding scissors and cutting with them?", "kind": "event", "from": 34.0, "done": [38.5, 42.0]},
+        {"step": "Sit down on the couch", "question": "Is the person sitting on a couch?", "kind": "state", "from": 0, "done": null}
+      ]
+    },
+    {
+      "id": "sandwich", "path": "~/Downloads/making cheese sandwich.mp4", "fps": 1,
+      "items": [
+        {"step": "Peel the cucumber", "question": "Is there a fully peeled cucumber, with no green skin left?", "kind": "state", "from": 0, "done": [90, 100]},
+        {"step": "Slice the cucumber", "question": "Are there round slices of cucumber on the cutting board?", "kind": "state", "from": 100, "done": [175, 185]},
+        {"step": "Lay out two slices of bread", "question": "Are there at least two slices of bread lying flat on the cutting board?", "kind": "state", "from": 185, "done": [205, 215]},
+        {"step": "Add the cheese", "question": "Is there a slice of cheese on top of a slice of bread?", "kind": "state", "from": 215, "done": [245, 310]},
+        {"step": "Add the cucumber slices", "question": "Are there cucumber slices on top of the cheese on the bread?", "kind": "state", "from": 310, "done": [370, 400]},
+        {"step": "Close the sandwich", "question": "Is there a closed sandwich, with a slice of bread on top of the fillings?", "kind": "state", "from": 400, "done": [455, 468]},
+        {"step": "Put the sandwich on the plate", "question": "Is there a sandwich on the white plate?", "kind": "state", "from": 300, "done": null}
+      ]
+    },
+    {
+      "id": "tea", "path": "~/Downloads/teamaking.mp4", "fps": 1,
+      "items": [
+        {"step": "Stir the tea in the pot", "question": "Is the person stirring the pot on the stove?", "kind": "event", "from": 0, "done": [10, 20]},
+        {"step": "Set out all the cups", "question": "Are there twelve small cups set out in rows on the wooden board?", "kind": "state", "from": 20, "done": [75, 90]},
+        {"step": "Pour tea into every cup", "question": "Are all of the small cups on the board filled with tea?", "kind": "state", "from": 90, "done": [173, 182]},
+        {"step": "Put lids on the cups", "question": "Do the small cups have lids on them?", "kind": "state", "from": 100, "done": null}
+      ]
+    },
+    {
+      "id": "mango", "path": "~/Downloads/cookingvideo.mp4", "fps": 1,
+      "items": [
+        {"step": "Add mango to the glass", "question": "Are there mango pieces inside the glass?", "kind": "state", "from": 0, "done": [10, 13.5]},
+        {"step": "Pour in the milk", "question": "Is there milk in the glass with the mango?", "kind": "state", "from": 13.5, "done": [26, 31]},
+        {"step": "Muddle the mango", "question": "Is the person pressing the mango down in the glass with a muddler?", "kind": "event", "from": 31, "done": [34, 50]},
+        {"step": "Add ice cubes to the glass", "question": "Are there ice cubes in the glass?", "kind": "state", "from": 0, "done": null}
+      ]
+    }
+  ]
+}
